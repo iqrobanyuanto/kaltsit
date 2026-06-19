@@ -1,6 +1,6 @@
-from services.main_kaltsit.chat_model import GemmaInference
-from services.stt.speech_to_text import SpeechToText
-from services.tts.text_to_speech import TextToSpeech
+# from services.main_kaltsit.chat_model import GemmaInference
+# from services.stt.speech_to_text import SpeechToText
+# from services.tts.text_to_speech import TextToSpeech
 from services.audio_stream.audio_stream import AudioStream
 
 def main():
