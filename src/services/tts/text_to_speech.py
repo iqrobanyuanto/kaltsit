@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 import soundfile as sf
 from qwen_tts import Qwen3TTSModel
@@ -22,7 +23,7 @@ class TextToSpeech:
         Returns:
             dict: Voice clone prompt items
         """
-        audio_dataset_root = "/home/xeloreon/projects/kaltsit/audio-datasets/"
+        audio_dataset_root = "/home/xeloreon/random-stuff/kaltsit-audio-datasets/"
 
         ref_audios = [
             # audio_dataset_root + "kaltsit-trust-tap-lines-partition/kaltsit-trust-tap-lines-part1.wav",
@@ -70,6 +71,8 @@ class TextToSpeech:
 
         # Return the first (and only) generated audio
         wav = wavs[0]
+        if isinstance(wav, list):
+            wav = np.concatenate(wav)
 
         if output_path:
             sf.write(output_path, wav, sr)

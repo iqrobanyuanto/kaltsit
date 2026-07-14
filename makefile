@@ -1,3 +1,9 @@
+build:
+	PYTHONPATH=src pyinstaller --name kaltsit --onefile --paths src src/cmd/main.py
+
 run:
-	PYTHONPATH=src python src/cmd/main.py
+	. ./.env && make build && ./dist/kaltsit
+
+run-stag:
+	. ./.env && PYTHONPATH=src python3 ./src/cmd/main.py
 

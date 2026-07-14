@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor, pipeline
 
@@ -5,7 +6,7 @@ class SpeechToText:
     def __init__(self):
         pass
 
-    def transcribe(self, audio_file) -> str:
+    def transcribe(self, audio_file, sampling_rate: int = 16000) -> str:
         device = "cuda:0" if torch.cuda.is_available() else "cpu"
         torch_dtype = torch.float16 if torch.cuda.is_available() else torch.float32
 
@@ -26,6 +27,9 @@ class SpeechToText:
             torch_dtype=torch_dtype,
             device=device,
         )
+
+        if isinstance(audio_file, np.ndarray):
+            audio_file = {"raw": audio_file.astype(np.float32), "sampling_rate": sampling_rate}
 
         result = pipe(audio_file)
         return result["text"]

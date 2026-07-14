@@ -1,32 +1,35 @@
-# from services.main_kaltsit.chat_model import GemmaInference
-# from services.stt.speech_to_text import SpeechToText
-# from services.tts.text_to_speech import TextToSpeech
+from services.main_kaltsit.chat_model import KaltsitInference
+from services.stt.speech_to_text import SpeechToText
+from services.tts.text_to_speech import TextToSpeech
 from services.audio_stream.audio_stream import AudioStream
 
 def main():
-    try:
-        # stream
-        samplerate = 16000
-        duration = 5  # seconds
-        channels = 1
-        audio_stream = AudioStream()
-        recording = audio_stream.record_stream(duration, samplerate, channels)
-        audio_stream.playback_stream(recording, samplerate)
-        
-        # # sst
-        # stt = SpeechToText()
-        # input_text = stt.transcribe("Recording.wav")
-        
-        # # brain inference
-        # response = GemmaInference().generate_response_sync(input_text)
-        # print(f"\nKaltsit: {response}")
+    samplerate = 16000
+    channels = 1
 
-        # # tts
-        # tts = TextToSpeech()
-        # tts.speech_generation(response, output_path="output.wav")
-    except Exception as e:
-            print(f"\nError: {e}")
-            print("Please try again.")
+    audio_stream = AudioStream()
+    stt = SpeechToText()
+    tts = TextToSpeech()
+    brain = KaltsitInference()
+
+    try:
+        while True:
+            try:
+                recording = audio_stream.listen_and_record(samplerate, channels)
+
+                input_text = stt.transcribe(recording)
+                print(f"input: {input_text}")
+
+                response = brain.generate_response_sync(input_text)
+                print(f"\nKaltsit: {response}")
+
+                wav, sr = tts.speech_generation(text=response)
+                audio_stream.playback_stream(wav, sr)
+            except Exception as e:
+                print(f"\nError: {e}")
+                print("Please try again.")
+    except KeyboardInterrupt:
+        print("\nExiting, bye!")
 
 if __name__ == "__main__":
     main()

@@ -1,8 +1,7 @@
-import soundfile as sf
 import io
+import soundfile as sf
 import numpy as np
 import sounddevice as sd
-
 
 class AudioStream:
 
@@ -44,7 +43,7 @@ class AudioStream:
             channels=channels
         )
         sd.wait()
-        recording_data = recording_data.astype(np.float32)
+        recording_data = recording_data.astype(np.float32).squeeze()
 
         rms = np.sqrt(np.mean(recording_data ** 2))
         print(f"--> Audio gain (RMS): {rms:.6f}", "✅ Signal detected." if rms > 1e-4 else "⚠️  No signal — check microphone.")
@@ -55,3 +54,68 @@ class AudioStream:
         sd.play(audio_data, samplerate=sample_rate)
         sd.wait()
         print("✅ Playback finished.")
+
+    def listen_and_record(
+        self,
+        sample_rate: int = 16000,
+        channels: int = 1,
+        chunk_duration: float = 0.1,
+        silence_threshold: float = 0.009,
+        silence_duration: float = 1.8,
+        max_duration: float = 30.0,
+        warmup_duration: float = 2.0,
+    ) -> np.ndarray:
+        """
+        Continuously listens on the microphone, waits until it detects
+        speech (RMS above silence_threshold), records it, then stops once
+        silence_duration seconds of silence follow. Returns the recorded
+        speech only (leading/trailing silence excluded).
+        """
+        chunk_size = int(chunk_duration * sample_rate)
+        silence_chunks_needed = max(1, int(silence_duration / chunk_duration))
+        max_chunks = max(1, int(max_duration / chunk_duration))
+        warmup_chunks = max(0, int(warmup_duration / chunk_duration))
+
+        print("\n🎤 Listening... (waiting for speech)")
+
+        recorded_chunks = []
+        is_speaking = False
+        silence_run = 0
+
+        with sd.InputStream(
+            samplerate=sample_rate,
+            channels=channels,
+            dtype="float32",
+        ) as stream:
+            for _ in range(warmup_chunks):
+                stream.read(chunk_size)
+
+            for _ in range(max_chunks):
+                chunk, _ = stream.read(chunk_size)
+                chunk = chunk.astype(np.float32).squeeze()
+
+                rms = np.sqrt(np.mean(chunk ** 2))
+                print(f"RMS --> {rms}")
+                has_sound = rms > silence_threshold
+
+                if not is_speaking:
+                    if has_sound:
+                        print("--> Speech detected, recording...")
+                        is_speaking = True
+                        silence_run = 0
+                        recorded_chunks.append(chunk)
+                    continue
+
+                recorded_chunks.append(chunk)
+                if has_sound:
+                    silence_run = 0
+                else:
+                    silence_run += 1
+                    if silence_run >= silence_chunks_needed:
+                        print("--> Silence detected, stopping recording.")
+                        break
+
+        if not recorded_chunks:
+            return np.array([], dtype=np.float32)
+
+        return np.concatenate(recorded_chunks)
