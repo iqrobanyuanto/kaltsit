@@ -23,8 +23,8 @@ def main():
                 response = brain.generate_response_sync(input_text)
                 print(f"\nKaltsit: {response}")
 
-                wav, sr = tts.speech_generation(text=response)
-                audio_stream.playback_stream(wav, sr)
+                for wav, sr in tts.speech_generation_stream(text=response):
+                    audio_stream.playback_stream(wav, sr)
             except Exception as e:
                 print(f"\nError: {e}")
                 print("Please try again.")

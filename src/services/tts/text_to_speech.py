@@ -1,7 +1,41 @@
+import re
+import queue
+import threading
 import numpy as np
 import torch
 import soundfile as sf
 from qwen_tts import Qwen3TTSModel
+
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[。！？!?.])\s*")
+_SENTINEL = object()
+
+
+def _pipeline(generator_fn, queue_size=1):
+    """
+    Run a generator in a background thread, relaying its outputs through a
+    bounded queue.Queue (Python's closest analog to a Go channel) so the
+    consumer can process one item while the producer works on the next.
+    """
+    q = queue.Queue(maxsize=queue_size)
+
+    def producer():
+        try:
+            for item in generator_fn():
+                q.put(item)
+        except Exception as exc:
+            q.put(exc)
+        finally:
+            q.put(_SENTINEL)
+
+    threading.Thread(target=producer, daemon=True).start()
+
+    while True:
+        item = q.get()
+        if item is _SENTINEL:
+            return
+        if isinstance(item, Exception):
+            raise item
+        yield item
 
 class TextToSpeech:
     def __init__(self, model_name="Qwen/Qwen3-TTS-12Hz-0.6B-Base", device="cuda:0", dtype=torch.bfloat16):
@@ -52,6 +86,7 @@ class TextToSpeech:
         return prompt_items
 
     def speech_generation(self, text, language="Auto", output_path=None):
+        print(f'processing speech for: {text}')
         """
         Generate speech using the voice clone data and input text.
 
@@ -78,3 +113,31 @@ class TextToSpeech:
             sf.write(output_path, wav, sr)
 
         return wav, sr
+
+    def speech_generation_stream(self, text, language="Auto", pipelined=True):
+        """
+        Split text into sentences and generate speech for each one, yielding
+        audio as soon as it's ready so playback can start before later
+        sentences are synthesized.
+
+        Args:
+            text (str): The text to generate speech for
+            language (str): Language for generation (default: "Auto")
+            pipelined (bool): If True, synthesize the next sentence in a
+                background thread while the caller consumes/plays the
+                current one, instead of waiting for the consumer between
+                sentences.
+
+        Yields:
+            tuple: (wav_data, sample_rate) for each sentence, in order
+        """
+        def _generate():
+            sentences = [s for s in _SENTENCE_BOUNDARY.split(text.strip()) if s]
+            for sentence in sentences:
+                yield self.speech_generation(sentence, language=language)
+
+        if not pipelined:
+            yield from _generate()
+            return
+
+        yield from _pipeline(_generate)
