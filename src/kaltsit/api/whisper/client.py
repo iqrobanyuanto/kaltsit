@@ -44,7 +44,7 @@ class WhisperClient:
             AutoModelForSpeechSeq2Seq,
             AutoProcessor,
         )
-        from transformers import (
+        from transformers import (  # pyright: ignore[reportMissingImports]
             pipeline as build_pipeline,
         )
 

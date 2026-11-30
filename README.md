@@ -15,13 +15,14 @@ for `kaltsit --text` with the default gemma provider.
 | Goal | Command |
 |---|---|
 | Text/LLM only (gemma) | `uv sync` |
-| + Claude | `uv sync --extra claude` |
-| + OpenRouter | `uv sync --extra openrouter` |
 | Voice loop (local Whisper + Qwen3-TTS) | `uv sync --extra local` |
-| Voice + Claude + dev tools | `uv sync --extra local --extra claude --extra dev` |
+| Voice + dev tools | `uv sync --extra local --extra dev` |
+| Claude brain | `uv pip install anthropic` (on top of the above) |
+| OpenRouter brain | `uv pip install openrouter` |
 
 The `local` extra is the heavy one (~2–3 GB with CUDA torch). There is no `all`
-extra on purpose — combine the ones you need (pip: `-e ".[local,claude,dev]"`).
+extra on purpose — combine the ones you need (pip: `-e ".[local,dev]"`). The
+Claude and OpenRouter SDKs are not declared at all; install only the one you use.
 
 ```bash
 uv sync --extra local --extra dev

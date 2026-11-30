@@ -16,12 +16,13 @@ authors = [{name = "xeloreon"}]
 
 # Core: enough for `--text` with the default gemma provider, plus mic/speaker
 # plumbing. No torch, no model weights, no HTTP client beyond the stdlib.
+# Provider SDKs (anthropic, openrouter) are deliberately NOT declared: they are
+# imported inside the adapter that needs them, so install only the one you use
+# (`uv pip install anthropic`) instead of every install carrying both.
 dependencies = [
     "numpy>=1.24",
     "sounddevice>=0.4.6",
     "soundfile>=0.12",
-    "anthropic>=0.40",
-    "openrouter>=0.1"
 ]
 
 [project.optional-dependencies]
@@ -37,8 +38,8 @@ local = [
 # Everything the app can use, short of dev tooling.
 # (No `all` aggregate: a self-referential extra makes pip look for the
 # unpublished package name. Combine extras instead:
-#   pip install -e ".[local,claude,openrouter]"
-#   uv sync --extra local --extra claude)
+#   pip install -e ".[local,dev]"
+#   uv sync --extra local --extra dev)
 
 dev = [
     "pytest>=8",

@@ -4,9 +4,9 @@
 
 | File | Notes |
 |---|---|
-| `pyproject.toml` | valid TOML; src-layout; `kaltsit = "kaltsit.cli:main"`; `requires-python>=3.12`; `.python-version` pins 3.12; core deps (numpy/sounddevice/soundfile + anthropic/openrouter SDKs); extras `local`/`dev`; ruff+pyright+pytest config |
+| `pyproject.toml` | valid TOML; src-layout; `kaltsit = "kaltsit.cli:main"`; `requires-python>=3.12`; `.python-version` pins 3.12; core deps (numpy/sounddevice/soundfile only); extras `local`/`dev`; provider SDKs undeclared; ruff+pyright+pytest config |
 | `.python-version` | `3.12` — the interpreter uv uses for this repo |
-| `uv.lock` | locked resolution (134 packages) for 3.12; commit it |
+| `uv.lock` | locked resolution (124 packages) for 3.12; commit it |
 | `config.toml` | **generated** from `SETTINGS`; all non-secret settings with `# env: KEY` annotations; committed, editable |
 | `.env.example` | **generated**; every env var; committed; `.env` is ignored |
 | `makefile` | `run`, `run-stag`, `text`, `once`, `build`, `test`, `lint`, `typecheck`, `config`, `clean` |

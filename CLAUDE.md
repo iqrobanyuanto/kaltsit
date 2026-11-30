@@ -90,7 +90,8 @@ history, message roles, manifests or sentence streaming belongs above it.
   change that reads a file or env directly breaks the `--print-config` contract.
 - **Imports**: the package is `kaltsit` (src layout). No `services.*` or
   `src.services.*` imports; no `PYTHONPATH` hacks in code.
-- **Optional dependencies**: heavy/provider packages are extras, never core.
+- **Optional dependencies**: heavy packages are extras, never core. Provider SDKs
+  (`anthropic`, `openrouter`) are not declared anywhere — install the one you use.
   `local` = torch/transformers/accelerate/qwen-tts (speech); `claude` /
   `openrouter` = provider SDKs; `dev` = tooling. Core must stay installable with
   no torch. Combine extras explicitly (there is no `all`). Import optional

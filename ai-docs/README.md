@@ -76,7 +76,7 @@ Verified in the authoring environment:
 - `python3 -m unittest discover -s tests -t .` — 148 passed, 1 skipped
 - same suite on CPython **3.12.15** inside the uv-managed `.venv` — 148 passed
 - `python3 -m kaltsit --help/--version/--text` — clean behaviour, clean errors
-- `pyproject.toml` parses; entry point correct; `uv lock` resolves 134 packages for 3.12
+- `pyproject.toml` parses; entry point correct; `uv lock` resolves 124 packages for 3.12
 
 **Not verified** (needs a GPU, model weights, and `pip install -e ".[dev]"`):
 Whisper loading/transcription, Qwen3-TTS loading/cloning, live Gemma request,

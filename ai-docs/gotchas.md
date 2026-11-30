@@ -153,7 +153,8 @@ voice loop needs `--extra local`.
 - `local` (torch, transformers, accelerate, qwen-tts) → Whisper + Qwen3-TTS
 - `claude` / `openrouter` → that provider's SDK (gemma needs none)
 - `dev` → pytest/ruff/pyright/pyinstaller
-- No `all`: combine extras explicitly (`--extra local --extra claude`).
+- No `all`: combine extras explicitly (`--extra local --extra dev`). Provider SDKs
+  are not extras; install them yourself (`uv pip install anthropic`).
 - `uv sync` installs only what you ask for; `uv.lock` resolves everything.
 
 Rules:

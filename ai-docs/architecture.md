@@ -157,12 +157,13 @@ SDKs). That covers `kaltsit --text` (remote brain) and mic/speaker plumbing.
 | Extra | Contents | Needed for |
 |---|---|---|
 | `local` | torch, transformers, accelerate, qwen-tts | Whisper STT + Qwen3-TTS (voice loop) |
-| `claude` | anthropic | `BRAIN_CLIENT=claude` |
-| `openrouter` | openrouter | `BRAIN_CLIENT=openrouter` |
 | `dev` | pytest, ruff, pyright, pyinstaller | tooling |
 
-Combine explicitly (`--extra local --extra claude`); there is no `all` aggregate
+Combine explicitly (`--extra local --extra dev`); there is no `all` aggregate
 because a self-referential extra makes pip resolve an unpublished package name.
+The `anthropic` and `openrouter` SDKs are not declared as extras or core deps —
+install the one you use (`uv pip install anthropic`); the adapter imports it
+lazily, so a missing SDK only fails when that provider is constructed.
 
 Gemma needs no extra (stdlib HTTP). All optional imports go through
 All optional imports are plain `import` statements placed inside the constructor
@@ -171,7 +172,8 @@ or method that needs them, so a missing package raises a standard
 import time).
 
 `uv sync` resolves all extras into `uv.lock` but installs only the requested ones;
-`uv sync --extra local --extra claude` is the full voice setup.
+`uv sync --extra local --extra dev` is the full voice setup, plus
+`uv pip install anthropic` if you want the Claude brain.
 
 Import rules: core deps (`numpy`, `soundfile`, `sounddevice`) are
 ordinary module-level imports. Optional extras (`torch`, `transformers`,
