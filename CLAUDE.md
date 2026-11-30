@@ -55,8 +55,7 @@ src/kaltsit/
 ├── audio/
 │   ├── vad.py      SpeechSegmenter: pure RMS state machine, no numpy
 │   ├── capture.py  Microphone (sounddevice.InputStream)
-│   ├── playback.py Speaker (sd.play + wait)
-│   └── io.py       wav read/write/bytes helpers
+│   └── playback.py Speaker (sd.play + wait)
 ├── stt/whisper.py  WhisperSTT adapter: config -> WhisperClient
 ├── tts/stream.py   split_sentences + cancellable producer pipeline (pure)
 ├── tts/voice.py    voice manifest loading/validation (pure stdlib)

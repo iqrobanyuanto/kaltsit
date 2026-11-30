@@ -27,7 +27,7 @@ src/kaltsit/
 ├── errors.py         KaltsitError hierarchy
 ├── device.py         lazy torch device detection
 ├── async_runner.py   one persistent event loop
-├── audio/            vad.py (pure), capture.py, playback.py, io.py
+├── audio/            vad.py (pure), capture.py, playback.py
 ├── stt/whisper.py    model loaded once
 ├── tts/stream.py     pure splitting + cancellable pipeline
 ├── tts/qwen.py       voice clone from manifest

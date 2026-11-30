@@ -1,7 +1,7 @@
 # Prefer the uv-managed venv (Python 3.12) when it exists; fall back to python3.
 PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 
-.PHONY: run run-stag text smoke build test lint typecheck config clean
+.PHONY: run run-stag text build test lint typecheck config clean
 
 run: run-stag
 
@@ -16,9 +16,6 @@ text:
 once:
 	PYTHONPATH=src $(PYTHON) -m kaltsit --once -v
 
-smoke:
-	PYTHONPATH=src $(PYTHON) scripts/smoke.py
-
 # Regenerate config.toml and .env.example from src/kaltsit/config.py::SETTINGS.
 config:
 	PYTHONPATH=src $(PYTHON) -m kaltsit.config --write
@@ -30,7 +27,7 @@ build:
 	$(PYTHON) -m PyInstaller --name kaltsit --onefile --paths src \
 		--specpath build --workpath build --distpath dist src/kaltsit/__main__.py
 
-# Runs on stdlib alone: no numpy, no torch, no models, no API keys.
+# No torch, no model weights, no API keys: core deps only.
 test:
 	PYTHONPATH=src $(PYTHON) -m unittest discover -s tests -t . -v
 

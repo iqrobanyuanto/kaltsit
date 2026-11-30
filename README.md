@@ -124,7 +124,7 @@ src/kaltsit/
 │   ├── gemma/ claude/ openrouter/     LLM requests
 │   ├── whisper/                       STT inference
 │   └── qwen_tts/                      TTS cloning + generation
-├── audio/          vad.py (pure state machine), capture, playback, io
+├── audio/          vad.py (pure state machine), capture, playback
 ├── stt/            whisper.py adapter over api/whisper
 ├── tts/            voice.py + stream.py (pure), qwen.py adapter over api/qwen_tts
 └── brain/          base.py (Protocol), persona, memory, agent, providers

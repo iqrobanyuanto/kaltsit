@@ -9,12 +9,11 @@
 | `uv.lock` | locked resolution (141 packages) for 3.12; commit it |
 | `config.toml` | **generated** from `SETTINGS`; all non-secret settings with `# env: KEY` annotations; committed, editable |
 | `.env.example` | **generated**; every env var; committed; `.env` is ignored |
-| `makefile` | `run`, `run-stag`, `text`, `once`, `smoke`, `build`, `test`, `lint`, `typecheck`, `clean` |
+| `makefile` | `run`, `run-stag`, `text`, `once`, `build`, `test`, `lint`, `typecheck`, `config`, `clean` |
 | `README.md` | setup, run, env table, layout |
 | `CLAUDE.md` | agent guidance mirroring these docs, committed |
 | `.env.example` | all env vars with defaults (committed; `.env` ignored) |
 | `assets/voice/kaltsit/` | `manifest.json` + README (voice clone references) |
-| `scripts/smoke.py` | text-only smoke test, no audio |
 | `data/` | gitignored local recordings/caches |
 
 ## `src/kaltsit/`
@@ -77,7 +76,6 @@ an already-running loop; closes the loop via `atexit`.
 | `vad.py` | `VadConfig` (required fields), `SpeechSegmenter` with `rms()` static, `feed(chunk) -> stop`, `chunks`, `speech_detected`, `stopped`, `last_level`, `duration`. Pure stdlib. |
 | `capture.py` | `Microphone(AudioConfig)`, `record() -> np.ndarray`. Applies warmup, feeds the segmenter, logs level at debug, raises `AudioError` on PortAudio failure. |
 | `playback.py` | `Speaker.play(audio, sample_rate)`; raises `AudioError`. |
-| `io.py` | `read_wav`, `write_wav`, `to_wav_bytes`. |
 
 VAD semantics: `idle_timeout` bounds waiting for speech to *start*;
 `max_speech_duration` bounds recording *after* it starts. Trailing silence is
