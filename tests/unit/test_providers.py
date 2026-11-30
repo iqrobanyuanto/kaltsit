@@ -94,8 +94,9 @@ class TestEngines(unittest.TestCase):
             def __init__(self, cfg):
                 self.cfg = cfg
 
-        with mock.patch.dict(TTS_ENGINE_MAP, {"fake": FakeTts}), mock.patch.dict(
-            STT_ENGINE_MAP, {"fake": FakeStt}
+        with (
+            mock.patch.dict(TTS_ENGINE_MAP, {"fake": FakeTts}),
+            mock.patch.dict(STT_ENGINE_MAP, {"fake": FakeStt}),
         ):
             config = Config.from_env({}, load_env_file=False, load_config_file=False)
             self.assertIsInstance(build_tts(config, "FAKE"), FakeTts)

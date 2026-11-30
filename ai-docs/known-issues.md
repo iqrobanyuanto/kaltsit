@@ -1,5 +1,9 @@
 # Known issues (0.2.0)
 
+> Historical note: the bundled Whisper/Qwen3-TTS engines and the voice-clone
+> manifest were removed after 0.2.0. Rows mentioning them record what was fixed
+> then; they are not current surface area.
+
 ## Verified as fixed
 
 | Was | Now |
@@ -32,13 +36,11 @@
 ## Still open
 
 ### 🟠 Unverified runtime paths
-Everything model/hardware-backed is written but has not been executed in the
-authoring environment (no deps installed): Whisper load/transcribe, Qwen3-TTS
-load/clone/synthesize, Gemma/Claude/OpenRouter live calls, sounddevice
-capture/playback, PyInstaller build.
+Everything hardware-backed is written but has not been executed in the authoring
+environment: Gemma/Claude/OpenRouter live calls, sounddevice capture/playback
+(PortAudio is missing on this host), PyInstaller build.
 
-**Check** `pip install -e ".[dev]"`, then `make text PROMPT=hi`,
-`make once`, `KALTSIT_SLOW=1 pytest -m slow`.
+**Check** `pip install -e ".[dev]"`, then `make text PROMPT=hi`, `make once`.
 
 ### 🟠 Default Gemma endpoint is a temporary ngrok tunnel
 Unauthenticated unless `GEMMA_API_KEY` is set, and the host will rotate.
@@ -83,8 +85,6 @@ downloads. Transformers/qwen_tts may need `--collect-all` / hidden imports.
   Gemma do.
 - `tests/unit/test_providers.py` asserts the missing-credential path; there is no
   test for a *successful* claude/openrouter construction (would need the SDK mocked).
-- `assets/voice/kaltsit/manifest.json` contains the author's absolute path. Valid
-  but not portable; replace with a relative path inside `data/` when sharing.
 - `Recording.wav`, `output.wav`, `Recording.wav:Zone.Identifier` are still
   tracked in git despite `*.wav` being ignored (predate the rule). Remove with
   `git rm --cached` when the user approves.

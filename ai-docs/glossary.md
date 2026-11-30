@@ -6,18 +6,6 @@
 in `brain/persona.py::PERSONA`. Product behaviour = that string plus the memory
 instruction; no other personality logic.
 
-**Voice cloning** — reproducing a speaker's voice from reference audio. Qwen3-TTS
-`create_voice_clone_prompt` runs once at `QwenTTS.__init__` from the manifest.
-
-**Reference audio / text** — the clip and its transcript used for cloning. Now
-data in `assets/voice/<name>/manifest.json`.
-
-**x-vector-only mode** — clone from the speaker embedding only (cheaper, slightly
-less faithful). `manifest.json::x_vector_only_mode`.
-
-**Prompt items** (`_prompt_items`) — opaque clone-prompt object returned by
-Qwen3-TTS and passed back into `generate_voice_clone`. Not a text prompt.
-
 **Persona prompt** — `brain/persona.py::PERSONA`.
 
 **Memory instruction** — `brain/persona.py::MEMORY_INSTRUCTION`, tells the model
@@ -50,18 +38,10 @@ idle timeout (0.1.x conflated them).
 
 ## Models / inference
 
-**STT / TTS** — `stt/whisper.py` (adapter) over `api/whisper` (Whisper
-large-v3-turbo), and `tts/qwen.py` (adapter) over `api/qwen_tts`
-(Qwen3-TTS 12Hz-0.6B-Base).
-
-**WhisperClient / QwenTTSClient** — the transport objects that actually load the
-model and run inference; they know device/dtype, the adapters do not.
-
-**VoicePrompt** — `tts/voice.py`: validated manifest data (references +
-x_vector_only_mode). Pure data, no model.
-
-**to_audio** — `api/qwen_tts/client.py`: normalizes list/ndarray/torch.Tensor
-model output into a 1-D float32 array.
+**STT / TTS engine** — no implementation ships. `stt/ENGINES` and `tts/ENGINES`
+are empty registries; an engine is any object with `transcribe(audio) -> str` or
+`stream(text) -> Iterable[(audio, sr)]`. `build_stt`/`build_tts` raise
+`ConfigError` until you register one.
 
 **Brain** — the LLM behind `brain/base.py::Brain`.
 
@@ -98,8 +78,6 @@ with the env var that beats it. Never contains secrets.
 **Hermetic config** — `Config.from_env(env, load_env_file=False,
 load_config_file=False)`, used by tests so a developer's `.env`/`config.toml`
 cannot change results.
-
-**Manifest** — `assets/voice/*/manifest.json`; voice references as data.
 
 **Pure core** — modules importable with the stdlib alone; enforced by
 `make test` on a dependency-free machine.

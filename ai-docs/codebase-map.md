@@ -4,16 +4,15 @@
 
 | File | Notes |
 |---|---|
-| `pyproject.toml` | valid TOML; src-layout; `kaltsit = "kaltsit.cli:main"`; `requires-python>=3.12`; `.python-version` pins 3.12; core deps (numpy/sounddevice/soundfile only); extras `local`/`dev`; provider SDKs undeclared; ruff+pyright+pytest config |
+| `pyproject.toml` | valid TOML; src-layout; `kaltsit = "kaltsit.cli:main"`; `requires-python>=3.12`; `.python-version` pins 3.12; core deps (numpy/sounddevice/soundfile only); extras `dev`; provider SDKs undeclared; ruff+pyright+pytest config |
 | `.python-version` | `3.12` — the interpreter uv uses for this repo |
-| `uv.lock` | locked resolution (124 packages) for 3.12; commit it |
+| `uv.lock` | locked resolution (23 packages) for 3.12; commit it |
 | `config.toml` | **generated** from `SETTINGS`; all non-secret settings with `# env: KEY` annotations; committed, editable |
 | `.env.example` | **generated**; every env var; committed; `.env` is ignored |
 | `makefile` | `run`, `run-stag`, `text`, `once`, `build`, `test`, `lint`, `typecheck`, `config`, `clean` |
 | `README.md` | setup, run, env table, layout |
 | `CLAUDE.md` | agent guidance mirroring these docs, committed |
 | `.env.example` | all env vars with defaults (committed; `.env` ignored) |
-| `assets/voice/kaltsit/` | `manifest.json` + README (voice clone references) |
 | `data/` | gitignored local recordings/caches |
 
 ## `src/kaltsit/`
@@ -29,8 +28,8 @@ Calls `cli.main()`. This is the PyInstaller entry point.
 `_install_sigterm_handler()`, `main(argv) -> int`.
 - `--provider`, `--text`, `--once`, `--strict`, `-v/--verbose`, `--version`.
 - `--text` builds only the brain (no mic/TTS) → fast provider check.
-- Heavy imports (`Microphone`, `Speaker`, `WhisperSTT`, `QwenTTS`) happen inside
-  the voice branch only.
+- Heavy imports (`Microphone`, `Speaker`, your engine modules) happen inside the
+  voice branch only.
 - Exit codes: 0 ok, 1 runtime/startup failure, 2 config error.
 
 ### `pipeline.py`
@@ -79,23 +78,22 @@ included in the returned audio. Both caps were conflated in 0.1.x.
 
 ## `src/kaltsit/stt/`
 
-`__init__.py`: `ENGINES = {"whisper": WhisperSTT}` (asserted against `STT_ENGINES`
-in config) and `build_stt(config, engine=None) -> Any`, which turns an unknown
-name into `ConfigError` before any model loads. `whisper.py`: `WhisperSTT(SttConfig)` — a 3-method adapter
-that constructs `WhisperClient(config.model_id, device=config.device)` and
-delegates `transcribe(audio, sampling_rate)`. No model, device, dtype, payload or
-error logic lives here.
+`__init__.py` only: `ENGINES: dict[str, Callable[[SttConfig], Any]] = {}` (asserted
+against `STT_ENGINES` in config) and `build_stt(config, engine=None) -> Any`.
+No engine ships: with an empty registry it raises `ConfigError("no stt engine
+registered: ...")` naming both places to register one. An engine is any object
+with `transcribe(audio, sampling_rate=16000) -> str`.
 
 ## `src/kaltsit/tts/`
 
-`__init__.py`: `ENGINES = {"qwen": QwenTTS}` (asserted against `TTS_ENGINES`) and
-`build_tts(config, engine=None) -> Any`.
+`__init__.py` only: `ENGINES: dict[str, Callable[[TtsConfig], Any]] = {}` (asserted
+against `TTS_ENGINES`) and `build_tts(config, engine=None) -> Any`, which raises
+`ConfigError("no tts engine registered: ...")` while the registry is empty. An
+engine is any object with `stream(text) -> Iterable[(audio, sample_rate)]`.
 
 | Module | Symbols |
 |---|---|
 | `stream.py` | `SENTENCE_BOUNDARY` (`[.。．！？!?…]` and newlines), `split_sentences(text)`, `pipeline(generator_fn, queue_size=1)` (cancellable producer thread), `stream_audio(sentences, synthesize, *, pipelined=True)`. Pure stdlib |
-| `voice.py` | `VoiceReference(audio, text)`, `VoicePrompt(references, x_vector_only_mode)`, `load_voice_prompt(manifest_path)`. Resolves relative paths, validates clips, raises `ConfigError` naming every missing file. Pure stdlib |
-| `qwen.py` | `QwenTTS(TtsConfig)` — loads the manifest first, then `QwenTTSClient`, then `create_prompt(...)`; `synthesize(text)` delegates to `client.generate`; `stream(text)` = `split_sentences` + `stream_audio`. No torch, no model handling |
 
 ## `src/kaltsit/api/`
 
@@ -109,8 +107,6 @@ config/persona knowledge. Empty `__init__.py` at the package level (so importing
 | `claude/client.py` | `ClaudeClient(api_key, *, timeout=60, max_retries=2, client=None)`; `complete(messages, *, system, model, max_tokens)`. Joins text blocks, raises on no-text-block, wraps SDK errors in `ProviderError`. SDK imported in `__init__`; `client` injectable for tests |
 | `openrouter/client.py` | `OpenRouterClient(api_key, *, client=None)`; `complete(messages, *, model)`. Validates choices/message, wraps errors |
 | `gemma/client.py` | `GemmaClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)` (static), `complete(messages)` — one stdlib `urllib` POST (`HTTPError` → `ProviderError` with status + body; any other failure names `GEMMA_BASE_URL`) |
-| `whisper/client.py` | `WhisperClient(model_id, *, device="", pipeline=None, torch_module=None)`; `transcribe(array_or_path, sampling_rate=16000) -> str`. Loads model/pipeline once; payload `{"raw", "sampling_rate"}`; empty array → `""`; missing file/model error → `TranscriptionError`. `pipeline`/`torch_module` injectable for tests |
-| `qwen_tts/client.py` | `QwenTTSClient(model_id, *, device="", dtype="bfloat16", model=None, torch_module=None, normalize=None)`; `create_prompt(audio_paths, texts, *, x_vector_only_mode)`; `generate(text, *, language, prompt) -> (audio, sr)`; module-level `to_audio()` normalizes list/ndarray/torch.Tensor. Model/dtype errors → `SynthesisError`/`ConfigError` |
 
 Conventions: SDK/HTTP imports are inside `__init__`/methods; auth is explicit;
 every failure surfaces as `ProviderError`; no logging of secrets.
@@ -146,9 +142,5 @@ build arguments → call client → return `completion.text`.
 | `unit/test_api_claude.py` | request forwarding, block joining, no-text/error wrapping |
 | `unit/test_api_openrouter.py` | forwarding, empty choices/message, error wrapping |
 | `unit/test_api_gemma.py` | URL/headers/payload construction, response parsing |
-| `unit/test_api_whisper.py` | payload shape, empty array, path passthrough, error wrapping |
-| `unit/test_api_qwen_tts.py` | prompt creation, generation forwarding, empty/no-audio/errors |
-| `unit/test_voice.py` | manifest parsing, relative paths, missing clips, invalid JSON |
-| `integration/test_whisper.py` | opt-in (`KALTSIT_SLOW=1` + real wav) |
 
 Unit suite: 149 tests; needs core deps only (no torch/models/network/keys).

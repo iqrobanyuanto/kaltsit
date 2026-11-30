@@ -7,8 +7,8 @@
  mic                 │  run()  -> run_once() -> respond_text()                  │
   │                  │      │            │                    │                 │
   ▼                  ▼      │            ▼                    ▼                 │
-sounddevice ── Microphone ──┘   WhisperSTT              KaltsitAgent             │
- (capture.py)      │             (stt/whisper.py)          │                    │
+sounddevice ── Microphone ──┘   stt engine               KaltsitAgent             │
+ (capture.py)      │          (your adapter)               │                    │
                    │                 │                     ▼                    │
                    │                 │              Brain.generate(messages)    │
                    │                 │         gemma | claude | openrouter      │
@@ -17,7 +17,7 @@ sounddevice ── Microphone ──┘   WhisperSTT              KaltsitAgent  
               SpeechSegmenter   np.float32 text        reply : str             │
               (audio/vad.py,          │                  │                    │
                pure)                  │                  ▼                    │
-                                      │            QwenTTS.stream()           │
+                                      │         tts engine stream()           │
                                       │            tts/stream.py split         │
                                       │            + producer thread           │
                                       │                  │                    │
@@ -47,8 +47,8 @@ other `Exception` with `log.exception` (full traceback), then continues.
 | Seam | Interface | Implementations |
 |---|---|---|
 | `Mic` | `record() -> array` | `audio.capture.Microphone`; fakes in tests |
-| `Stt` | `transcribe(audio, sampling_rate) -> str` | `stt.whisper.WhisperSTT` |
-| `Tts` | `stream(text) -> Iterable[(audio, sr)]` | `tts.qwen.QwenTTS` |
+| `Stt` | `transcribe(audio, sampling_rate) -> str` | none bundled: `stt.ENGINES` registry |
+| `Tts` | `stream(text) -> Iterable[(audio, sr)]` | none bundled: `tts.ENGINES` registry |
 | `Speaker` | `play(audio, sr) -> None` | `audio.playback.Speaker` |
 | `Brain` | `generate(messages) -> str` (`Protocol`) | `brain.{gemma,claude,openrouter}` |
 
@@ -121,33 +121,27 @@ their blocking SDKs — so all brains expose the same `generate(messages)`.
   playback (exception, Ctrl-C) terminates the producer instead of leaking it.
 - No parallelism between STT/LLM/playback. TTS synthesis overlaps playback only.
 
-## Speech follows the same split
+## Speech engines are not bundled
+
+`stt/` and `tts/` are empty registries plus a factory:
 
 ```
-tts/qwen.py        manifest -> prompt, sentence splitting, pipelining
-   │
-   ▼
-api/qwen_tts/client.py   create_prompt(ref_audio, ref_text, x_vector_only_mode)
-                         generate(text, language=, prompt=) -> (audio, sample_rate)
-
-stt/whisper.py     config -> client, nothing else
-   │
-   ▼
-api/whisper/client.py    transcribe(array_or_path, sampling_rate) -> str
+stt/__init__.py   ENGINES = {}  + build_stt(config)   # raises ConfigError when empty
+tts/__init__.py   ENGINES = {}  + build_tts(config)
+tts/stream.py     sentence splitting + cancellable producer thread (pure)
 ```
 
-| Concern | Owner |
-|---|---|
-| model id, device, dtype, model loading | `api/*/client.py` (via `device.py`) |
-| payload shape / `{"raw", "sampling_rate"}` | `api/whisper` |
-| output normalization (list / ndarray / torch.Tensor) | `api/qwen_tts.to_audio` |
-| empty input, missing file, model error → `TranscriptionError`/`ConfigError`/`SynthesisError` | `api/*` |
-| manifest parsing + missing-clip reporting | `tts/voice.py` (pure) |
-| sentence splitting, overlap, pipelining | `tts/stream.py` (pure) |
-| wiring config → client → prompt | `tts/qwen.py`, `stt/whisper.py` |
+Register an adapter from anywhere before constructing the `Pipeline`:
 
-The TTS adapter validates the manifest **before** constructing the client, so a
-bad path fails instantly instead of after a multi-GB download.
+```python
+STT_ENGINES["my_stt"] = MyStt        # needs transcribe(audio, sampling_rate=16000) -> str
+TTS_ENGINES["my_tts"] = MyTts        # needs stream(text) -> Iterable[(audio, sr)]
+# plus the matching name in STT_ENGINES / TTS_ENGINES in config.py
+```
+
+The pipeline only ever sees the `Stt`/`Tts` protocols, so engine choice, model
+loading, API keys and device handling all live inside your adapter. There is no
+voice-clone prompt, manifest or reference-audio concept in the codebase.
 
 ## Dependency layers
 
@@ -156,10 +150,10 @@ SDKs). That covers `kaltsit --text` (remote brain) and mic/speaker plumbing.
 
 | Extra | Contents | Needed for |
 |---|---|---|
-| `local` | torch, transformers, accelerate, qwen-tts | Whisper STT + Qwen3-TTS (voice loop) |
 | `dev` | pytest, ruff, pyright, pyinstaller | tooling |
 
-Combine explicitly (`--extra local --extra dev`); there is no `all` aggregate
+There is no `local` extra: a speech engine brings its own dependencies when you
+add one. Combine explicitly (`--extra dev`); there is no `all` aggregate
 because a self-referential extra makes pip resolve an unpublished package name.
 The `anthropic` and `openrouter` SDKs are not declared as extras or core deps —
 install the one you use (`uv pip install anthropic`); the adapter imports it
@@ -172,13 +166,12 @@ or method that needs them, so a missing package raises a standard
 import time).
 
 `uv sync` resolves all extras into `uv.lock` but installs only the requested ones;
-`uv sync --extra local --extra dev` is the full voice setup, plus
-`uv pip install anthropic` if you want the Claude brain.
+`uv sync --extra dev` plus `uv pip install anthropic` if you want the Claude brain.
 
-Import rules: core deps (`numpy`, `soundfile`, `sounddevice`) are
-ordinary module-level imports. Optional extras (`torch`, `transformers`,
-`qwen_tts`, `anthropic`, `openrouter`) are imported with plain `import` inside
-the constructor/method that uses them.
+Import rules: core deps (`numpy`, `soundfile`, `sounddevice`) are ordinary
+module-level imports. Optional packages (`anthropic`, `openrouter`, and whatever
+your speech engine needs) are imported with plain `import` inside the
+constructor/method that uses them.
 
 ## Config precedence
 
@@ -205,9 +198,3 @@ equal `render_toml()` / `render_env_example()`, and every dataclass field must
 have exactly one `SETTINGS` row.
 
 
-## Assets
-
-`assets/voice/<name>/manifest.json` lists reference clips (`audio` path +
-`text`) and `x_vector_only_mode`. Paths are resolved relative to the manifest if
-not absolute; missing files raise `ConfigError` listing every bad path. This
-replaces the commented-out reference list that used to live in code.

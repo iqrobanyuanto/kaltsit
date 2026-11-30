@@ -14,7 +14,7 @@ class OpenRouterClient:
         if not api_key:
             raise ConfigError("OpenRouterClient requires an api_key (OPEN_ROUTER_API_KEY)")
         if client is None:
-            from openrouter import OpenRouter
+            from openrouter import OpenRouter  # pyright: ignore[reportMissingImports]
 
             client = OpenRouter(api_key=api_key)
         self._client = client

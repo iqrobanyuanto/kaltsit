@@ -28,7 +28,7 @@ class ClaudeClient:
         if not api_key:
             raise ConfigError("ClaudeClient requires an api_key (CLAUDE_API_KEY)")
         if client is None:
-            from anthropic import Anthropic
+            from anthropic import Anthropic  # pyright: ignore[reportMissingImports]
 
             client = Anthropic(api_key=api_key, timeout=timeout, max_retries=max_retries)
         self._client = client

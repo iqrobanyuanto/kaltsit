@@ -11,7 +11,7 @@ brain/{base,persona,memory,agent,providers}.py
 ```
 
 `device.py` imports torch lazily, so it is safe. If you add a top-level
-`import torch`/`transformers`/`qwen_tts`/`anthropic`/`sounddevice` to
+`import torch`/`transformers`/`anthropic`/`sounddevice` to
 any of those, `make test` breaks on a clean machine and the test seam dies.
 Import heavy deps inside `__init__` or the function that needs them.
 
@@ -57,16 +57,16 @@ add one row to `_PROVIDERS`; an assert keeps it equal to
 
 ## 5. `--text` is the fast path
 
-`kaltsit --text "hi"` never imports torch, transformers, qwen_tts, or
-sounddevice, and never opens a mic. Use it to verify credentials and the endpoint.
-If it works but `make run` doesn't, the problem is in speech, audio, or the GPU.
+`kaltsit --text "hi"` never imports sounddevice and never opens a mic. Use it to
+verify credentials and the endpoint. If it works but `make run` doesn't, the
+problem is in audio or in the engine you registered.
 
-## 6. Voice references are data, and startup validates them
+## 6. Speech engines are empty registries
 
-`QwenTTS.__init__` reads `VOICE_MANIFEST`, resolves each `audio` (relative to the
-manifest unless absolute), and raises `ConfigError` **listing every missing file**.
-To change voice, edit the manifest or point `VOICE_MANIFEST` elsewhere — do not
-edit code.
+`stt/ENGINES` and `tts/ENGINES` start empty on purpose. `build_stt`/`build_tts`
+raise `ConfigError("no stt engine registered: ...")` before anything heavy loads,
+so a missing adapter fails at startup with a pointer to both places to register
+it. Do not add an `if engine == ...` branch; register a factory instead.
 
 ## 7. Device selection
 
@@ -133,9 +133,9 @@ models, network, or API keys.
   **model loading**, device/dtype choice, and **response parsing**; it returns plain
   data (`Completion`, `str`, `(audio, sr)`) and raises the relevant
   `KaltsitError` subclass.
-- Adapters (`brain/<provider>.py`, `stt/whisper.py`, `tts/qwen.py`) own message or
+- Adapters (`brain/<provider>.py`, your `stt`/`tts` engines) own message or
   manifest shaping and are ~20 lines: build args, call client, return plain data.
-- Never import `anthropic`/`openrouter`/`torch`/`qwen_tts` in an adapter;
+- Never import `anthropic`/`openrouter`/`torch` in an adapter;
   never import `persona`/`memory`/`split_sentences`/`voice` in `api/`.
 - API clients take injectable collaborators (`client=`, `pipeline=`, `model=`,
   `normalize=`) precisely so unit tests can exercise forwarding and parsing with
@@ -148,28 +148,27 @@ models, network, or API keys.
 
 Core install has **no** torch/transformers/ML stack by design: only `numpy`,
 `sounddevice`, `soundfile`. So `kaltsit --text` works everywhere; the
-voice loop needs `--extra local`.
+voice loop needs an engine you register.
 
-- `local` (torch, transformers, accelerate, qwen-tts) → Whisper + Qwen3-TTS
-- `claude` / `openrouter` → that provider's SDK (gemma needs none)
 - `dev` → pytest/ruff/pyright/pyinstaller
-- No `all`: combine extras explicitly (`--extra local --extra dev`). Provider SDKs
-  are not extras; install them yourself (`uv pip install anthropic`).
+- Provider SDKs (`anthropic`, `openrouter`) are **not** extras or core deps;
+  install the one you use (`uv pip install anthropic`, gemma needs none).
+- There is no `local` extra: a speech engine brings its own dependencies when you
+  register one (add an extra here at that point).
+- No `all`: combine extras explicitly (`--extra dev`).
 - `uv sync` installs only what you ask for; `uv.lock` resolves everything.
 
 Rules:
-- Never `import torch`/`transformers`/`qwen_tts`/`anthropic`/`openrouter` at
-  module scope. Import them inside the `__init__` or method that needs them; a
-  missing package then raises `ModuleNotFoundError` only when used.
+- Never `import torch`/`transformers`/`anthropic`/`openrouter` at module scope.
+  Import them inside the `__init__` or method that needs them; a missing package
+  then raises `ModuleNotFoundError` only when used.
 - Core deps (`numpy`, `soundfile`, `sounddevice`) are normal top-level
   imports.
 - Tests must keep passing with only the core installed; if you add a test that
-  needs `local`, it belongs behind `KALTSIT_SLOW` or an injected fake.
-- `qwen-tts` pins `transformers==4.57.3` and drags in onnxruntime/torchaudio/
-  gradio/librosa/sox — treat the `local` extra as "big".
+  needs a speech model, it belongs behind `KALTSIT_SLOW` or an injected fake.
 
 ## 19. PyInstaller specifics
 
-Entry is `src/kaltsit/__main__.py`. Transformers/qwen_tts may need
-`--collect-all transformers` and hidden imports; the first `make build` will show
-what is missing. Models are downloaded at runtime, not bundled.
+Entry is `src/kaltsit/__main__.py`. Whatever engine you bundle may need
+`--collect-all` and hidden imports; the first `make build` will show what is
+missing. Models are downloaded at runtime, not bundled.
