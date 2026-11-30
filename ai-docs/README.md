@@ -28,7 +28,8 @@ src/kaltsit/
 ├── errors.py         KaltsitError hierarchy
 ├── audio/            vad.py (pure), capture.py, playback.py
 ├── stt/__init__.py   ENGINE registry (empty) + build_stt
-├── tts/__init__.py   ENGINE registry (empty) + build_tts
+├── tts/__init__.py   ENGINE registry (elevenlabs) + build_tts
+├── tts/elevenlabs.py ElevenLabsTTS: sentences -> SDK -> float32 PCM
 ├── tts/stream.py     pure splitting + cancellable pipeline
 └── brain/            base/persona/memory/agent + providers.py (all three adapters)
 ```
@@ -56,7 +57,7 @@ are imported with plain `import` inside the constructor that needs them.
 ## Commands
 
 ```bash
-uv sync --extra dev                # core + tooling
+uv sync --extra elevenlabs --extra dev   # TTS engine + tooling
 uv sync                             # text-only: 16 packages, no torch
 uv run make test          # stdlib unittest discovery, no deps needed
 make config               # regenerate config.toml + .env.example from SETTINGS
@@ -72,12 +73,13 @@ KALTSIT_SLOW=1 KALTSIT_TEST_AUDIO=/path.wav pytest -m slow
 
 Verified in the authoring environment:
 - `python3 -m compileall -q src scripts tests` — clean
-- `python3 -m unittest discover -s tests -t .` — 126 passed, 1 skipped
-- same suite on CPython **3.12** inside the uv-managed `.venv` — 126 passed
+- `python3 -m unittest discover -s tests -t .` — 141 passed, 1 skipped
+- same suite on CPython **3.12** inside the uv-managed `.venv` — 141 passed
 - `python3 -m kaltsit --help/--version/--text` — clean behaviour, clean errors
-- `pyproject.toml` parses; entry point correct; `uv lock` resolves 23 packages for 3.12
+- `pyproject.toml` parses; entry point correct; `uv lock` resolves 38 packages for 3.12
 
-**Not verified** (needs a GPU/hardware, and `pip install -e ".[dev]"`): live
-Gemma request, anthropic/OpenRouter calls, sounddevice capture/playback (PortAudio
-missing on this host), PyInstaller build. There is no speech engine to verify.
-Treat those paths as "written but unrun" until someone executes them.
+**Not verified** (needs a key/hardware, and `pip install -e ".[dev]"`): live
+Gemma request, anthropic/OpenRouter calls, a live ElevenLabs call (the SDK object
+construction and call shape are tested with a fake), sounddevice capture/playback
+(PortAudio missing on this host), PyInstaller build. Treat those paths as
+"written but unrun" until someone executes them.

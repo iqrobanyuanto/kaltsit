@@ -26,9 +26,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# No speech engine ships with kaltsit, so there is no `local` extra either:
-# a new STT/TTS adapter brings its own dependencies (add an extra here when you
-# add the adapter).
+# The bundled TTS engine is ElevenLabs; its SDK is optional so `--text` installs
+# stay light.
+elevenlabs = [
+    "elevenlabs>=1.0",
+]
 
 # Everything the app can use, short of dev tooling.
 # (No `all` aggregate: a self-referential extra makes pip look for the

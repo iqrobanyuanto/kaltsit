@@ -4,9 +4,9 @@
 
 | File | Notes |
 |---|---|
-| `pyproject.toml` | valid TOML; src-layout; `kaltsit = "kaltsit.cli:main"`; `requires-python>=3.12`; `.python-version` pins 3.12; core deps (numpy/sounddevice/soundfile only); extras `dev`; provider SDKs undeclared; ruff+pyright+pytest config |
+| `pyproject.toml` | valid TOML; src-layout; `kaltsit = "kaltsit.cli:main"`; `requires-python>=3.12`; `.python-version` pins 3.12; core deps (numpy/sounddevice/soundfile only); extras `elevenlabs`/`dev`; brain SDKs undeclared; ruff+pyright+pytest config |
 | `.python-version` | `3.12` — the interpreter uv uses for this repo |
-| `uv.lock` | locked resolution (23 packages) for 3.12; commit it |
+| `uv.lock` | locked resolution (38 packages) for 3.12; commit it |
 | `config.toml` | **generated** from `SETTINGS`; all non-secret settings with `# env: KEY` annotations; committed, editable |
 | `.env.example` | **generated**; every env var; committed; `.env` is ignored |
 | `makefile` | `run`, `run-stag`, `text`, `once`, `build`, `test`, `lint`, `typecheck`, `config`, `clean` |
@@ -86,13 +86,13 @@ with `transcribe(audio, sampling_rate=16000) -> str`.
 
 ## `src/kaltsit/tts/`
 
-`__init__.py` only: `ENGINES: dict[str, Callable[[TtsConfig], Any]] = {}` (asserted
-against `TTS_ENGINES`) and `build_tts(config, engine=None) -> Any`, which raises
-`ConfigError("no tts engine registered: ...")` while the registry is empty. An
-engine is any object with `stream(text) -> Iterable[(audio, sample_rate)]`.
+`__init__.py`: `ENGINES = {"elevenlabs": ElevenLabsTTS}` (asserted against
+`TTS_ENGINES`) and `build_tts(config, engine=None) -> Any`. An engine is any
+object with `stream(text) -> Iterable[(audio, sample_rate)]`.
 
 | Module | Symbols |
 |---|---|
+| `elevenlabs.py` | `ElevenLabsTTS(TtsConfig)` — requires `ELEVENLABS_API_KEY` + `ELEVENLABS_VOICE_ID` (both named in `ConfigError`), builds `ElevenLabsClient`, `synthesize(text)` delegates, `stream(text)` = `split_sentences` + `stream_audio` |
 | `stream.py` | `SENTENCE_BOUNDARY` (`[.。．！？!?…]` and newlines), `split_sentences(text)`, `pipeline(generator_fn, queue_size=1)` (cancellable producer thread), `stream_audio(sentences, synthesize, *, pipelined=True)`. Pure stdlib |
 
 ## `src/kaltsit/api/`
@@ -106,6 +106,7 @@ config/persona knowledge. Empty `__init__.py` at the package level (so importing
 | `types.py` | `Completion(text, model=None, finish_reason=None)` — the only type crossing into `brain/` |
 | `claude/client.py` | `ClaudeClient(api_key, *, timeout=60, max_retries=2, client=None)`; `complete(messages, *, system, model, max_tokens)`. Joins text blocks, raises on no-text-block, wraps SDK errors in `ProviderError`. SDK imported in `__init__`; `client` injectable for tests |
 | `openrouter/client.py` | `OpenRouterClient(api_key, *, client=None)`; `complete(messages, *, model)`. Validates choices/message, wraps errors |
+| `elevenlabs/client.py` | `ElevenLabsClient(api_key, *, output_format="pcm_24000", timeout=60, client=None)`; `synthesize(text, *, voice_id, model_id) -> (float32 array, sample_rate)`; module-level `to_audio(bytes)` and `sample_rate(fmt)`. SDK imported lazily, injectable for tests; failures → `SynthesisError` (status + body when the SDK reports one) |
 | `gemma/client.py` | `GemmaClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)` (static), `complete(messages)` — one stdlib `urllib` POST (`HTTPError` → `ProviderError` with status + body; any other failure names `GEMMA_BASE_URL`) |
 
 Conventions: SDK/HTTP imports are inside `__init__`/methods; auth is explicit;
@@ -136,11 +137,12 @@ build arguments → call client → return `completion.text`.
 | `unit/test_agent.py` | prompt shape, history as turns, stripped input, empty/None reply, reset |
 | `unit/test_pipeline.py` | full turn with fakes, empty/short audio, empty transcript, error propagation |
 | `unit/test_config.py` | registry meta-checks, defaults, env/TOML precedence, validation, `.env`, generated-file drift, secret masking |
-| `unit/test_providers.py` | registry matches config, default provider builds, unknown provider, missing credentials/SDK, memory wiring |
 | `unit/test_providers.py` | registry matches config, default provider builds, unknown provider, missing credentials, memory wiring |
 | `unit/test_brain_base.py` | `split_system` shaping and copying |
 | `unit/test_api_claude.py` | request forwarding, block joining, no-text/error wrapping |
 | `unit/test_api_openrouter.py` | forwarding, empty choices/message, error wrapping |
 | `unit/test_api_gemma.py` | URL/headers/payload construction, response parsing |
+| `unit/test_api_elevenlabs.py` | SDK kwargs, PCM decoding, empty/voice guards, API error status |
+| `unit/test_tts_elevenlabs.py` | adapter registration, key/voice validation, sentence order |
 
 Unit suite: 149 tests; needs core deps only (no torch/models/network/keys).

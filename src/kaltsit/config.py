@@ -40,7 +40,7 @@ BRAIN_PROVIDERS = ("gemma", "claude", "openrouter")
 #: Speech engines are not bundled: register your own adapter in
 #: ``kaltsit.stt.ENGINES`` / ``kaltsit.tts.ENGINES`` and add its name here.
 STT_ENGINES: tuple[str, ...] = ()
-TTS_ENGINES: tuple[str, ...] = ()
+TTS_ENGINES = ("elevenlabs",)
 
 KINDS = ("str", "int", "float", "bool", "path")
 _TRUE = {"1", "true", "yes", "on"}
@@ -75,9 +75,12 @@ SETTINGS: tuple[Setting, ...] = (
     # -- stt ---------------------------------------------------------------
     Setting("stt", "engine", "STT_ENGINE", "", "str"),
     # -- tts ---------------------------------------------------------------
-    Setting("tts", "engine", "TTS_ENGINE", "", "str"),
+    Setting("tts", "engine", "TTS_ENGINE", "elevenlabs", "str"),
     Setting("tts", "language", "TTS_LANGUAGE", "Auto", "str"),
     Setting("tts", "pipelined", "TTS_PIPELINED", True, "bool"),
+    Setting("tts", "elevenlabs_voice_id", "ELEVENLABS_VOICE_ID", "", "str"),
+    Setting("tts", "elevenlabs_model", "ELEVENLABS_MODEL", "eleven_multilingual_v2", "str"),
+    Setting("tts", "elevenlabs_api_key", "ELEVENLABS_API_KEY", "", "str", secret=True),
     # -- memory ------------------------------------------------------------
     Setting("memory", "max_turns", "MEMORY_MAX_TURNS", 8, "int"),
     Setting("memory", "max_chars", "MEMORY_MAX_CHARS", 6000, "int"),
@@ -143,6 +146,9 @@ class TtsConfig:
     engine: str
     language: str
     pipelined: bool
+    elevenlabs_voice_id: str = ""
+    elevenlabs_model: str = "eleven_multilingual_v2"
+    elevenlabs_api_key: str = ""
 
 
 @dataclass(frozen=True)

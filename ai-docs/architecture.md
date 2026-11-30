@@ -48,7 +48,7 @@ other `Exception` with `log.exception` (full traceback), then continues.
 |---|---|---|
 | `Mic` | `record() -> array` | `audio.capture.Microphone`; fakes in tests |
 | `Stt` | `transcribe(audio, sampling_rate) -> str` | none bundled: `stt.ENGINES` registry |
-| `Tts` | `stream(text) -> Iterable[(audio, sr)]` | none bundled: `tts.ENGINES` registry |
+| `Tts` | `stream(text) -> Iterable[(audio, sr)]` | `tts.elevenlabs.ElevenLabsTTS` (+ registry) |
 | `Speaker` | `play(audio, sr) -> None` | `audio.playback.Speaker` |
 | `Brain` | `generate(messages) -> str` (`Protocol`) | `brain.{gemma,claude,openrouter}` |
 
@@ -123,11 +123,12 @@ their blocking SDKs — so all brains expose the same `generate(messages)`.
 
 ## Speech engines are not bundled
 
-`stt/` and `tts/` are empty registries plus a factory:
+`stt/` and `tts/` are registries plus a factory. TTS ships one engine
+(ElevenLabs, streamed PCM over the official SDK); STT ships none:
 
 ```
 stt/__init__.py   ENGINES = {}  + build_stt(config)   # raises ConfigError when empty
-tts/__init__.py   ENGINES = {}  + build_tts(config)
+tts/__init__.py   ENGINES = {"elevenlabs": ElevenLabsTTS} + build_tts(config)
 tts/stream.py     sentence splitting + cancellable producer thread (pure)
 ```
 
@@ -150,6 +151,7 @@ SDKs). That covers `kaltsit --text` (remote brain) and mic/speaker plumbing.
 
 | Extra | Contents | Needed for |
 |---|---|---|
+| `elevenlabs` | elevenlabs SDK | the bundled TTS engine |
 | `dev` | pytest, ruff, pyright, pyinstaller | tooling |
 
 There is no `local` extra: a speech engine brings its own dependencies when you

@@ -36,7 +36,7 @@ make build
 
 Pipeline: **mic → VAD → stt engine → brain → tts engine → speaker**. Only the
 brain ships implementations; `stt` and `tts` are empty registries you fill with
-your own adapter (no voice-clone machinery exists). Entry point is
+your own adapter; TTS ships with ElevenLabs (no voice-clone machinery exists). Entry point is
 `kaltsit.cli:main`; the turn loop is `kaltsit.pipeline.Pipeline`.
 
 ```
@@ -55,7 +55,8 @@ src/kaltsit/
 │   ├── capture.py  Microphone (sounddevice.InputStream)
 │   └── playback.py Speaker (sd.play + wait)
 ├── stt/__init__.py ENGINE registry (empty) + build_stt
-├── tts/__init__.py ENGINE registry (empty) + build_tts
+├── tts/__init__.py ENGINE registry (elevenlabs) + build_tts
+├── tts/elevenlabs.py ElevenLabsTTS: sentences -> SDK -> float32 PCM
 ├── tts/stream.py   split_sentences + cancellable producer pipeline (pure)
 └── brain/          SEMANTICS: prompts, memory, message shaping, provider choice
     ├── base.py     Brain Protocol + Message + split_system()
@@ -90,7 +91,7 @@ history, message roles, manifests or sentence streaming belongs above it.
   `src.services.*` imports; no `PYTHONPATH` hacks in code.
 - **Optional dependencies**: heavy packages are extras, never core. Provider SDKs
   (`anthropic`, `openrouter`) are not declared anywhere — install the one you use.
-  `dev` = tooling; there is no `local` extra because no speech engine ships.
+  `dev` = tooling; `elevenlabs` = the bundled TTS engine's SDK.
   Core must stay installable with no torch. Combine extras explicitly (there is
   no `all`). Import optional
   packages with plain imports **inside** the constructor or method that uses

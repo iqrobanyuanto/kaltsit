@@ -41,9 +41,11 @@ class TestDefaults(unittest.TestCase):
         self.assertEqual(config.audio.sample_rate, 16000)
         self.assertEqual(config.audio.channels, 1)
         self.assertEqual(config.memory.max_turns, 8)
-        # No speech engine ships with kaltsit; the selector starts empty.
+        # STT has no engine yet; TTS defaults to the bundled ElevenLabs adapter.
         self.assertEqual(config.stt.engine, "")
-        self.assertEqual(config.tts.engine, "")
+        self.assertEqual(config.tts.engine, "elevenlabs")
+        self.assertEqual(config.tts.elevenlabs_model, "eleven_multilingual_v2")
+        self.assertEqual(config.tts.elevenlabs_voice_id, "")
         self.assertTrue(config.tts.pipelined)
         self.assertEqual(config.log_level, "INFO")
 
@@ -274,10 +276,10 @@ class TestRegistry(unittest.TestCase):
         configured = {s.key for s in SETTINGS if s.section == "general"}
         self.assertEqual(configured, declared)
 
-    def test_secrets_are_brain_keys_only(self):
+    def test_secrets_are_env_only_keys(self):
         for setting in SETTINGS:
             if setting.secret:
-                self.assertEqual(setting.section, "brain")
+                self.assertIn(setting.section, {"brain", "tts"})
                 self.assertTrue(setting.env.endswith("_API_KEY"))
 
     def test_data_sections_match_brain_providers(self):

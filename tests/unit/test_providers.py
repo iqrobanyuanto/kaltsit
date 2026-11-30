@@ -81,9 +81,12 @@ class TestEngines(unittest.TestCase):
         with self.assertRaises(ConfigError) as ctx:
             build_stt(config)
         self.assertIn("no stt engine registered", str(ctx.exception))
+
+    def test_build_tts_reports_the_missing_elevenlabs_key(self):
+        config = Config.from_env({}, load_env_file=False, load_config_file=False)
         with self.assertRaises(ConfigError) as ctx:
             build_tts(config)
-        self.assertIn("no tts engine registered", str(ctx.exception))
+        self.assertIn("ELEVENLABS_API_KEY", str(ctx.exception))
 
     def test_dispatch_uses_the_registry_not_a_branch(self):
         class FakeTts:

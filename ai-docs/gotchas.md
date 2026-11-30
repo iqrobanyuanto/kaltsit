@@ -61,9 +61,9 @@ add one row to `_PROVIDERS`; an assert keeps it equal to
 verify credentials and the endpoint. If it works but `make run` doesn't, the
 problem is in audio or in the engine you registered.
 
-## 6. Speech engines are empty registries
+## 6. Speech engines are registries
 
-`stt/ENGINES` and `tts/ENGINES` start empty on purpose. `build_stt`/`build_tts`
+`stt/ENGINES` is empty; `tts/ENGINES` holds `elevenlabs`. `build_stt`/`build_tts`
 raise `ConfigError("no stt engine registered: ...")` before anything heavy loads,
 so a missing adapter fails at startup with a pointer to both places to register
 it. Do not add an `if engine == ...` branch; register a factory instead.
@@ -150,6 +150,7 @@ Core install has **no** torch/transformers/ML stack by design: only `numpy`,
 `sounddevice`, `soundfile`. So `kaltsit --text` works everywhere; the
 voice loop needs an engine you register.
 
+- `elevenlabs` → the bundled TTS engine's SDK
 - `dev` → pytest/ruff/pyright/pyinstaller
 - Provider SDKs (`anthropic`, `openrouter`) are **not** extras or core deps;
   install the one you use (`uv pip install anthropic`, gemma needs none).
