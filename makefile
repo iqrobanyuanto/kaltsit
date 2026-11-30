@@ -1,9 +1,46 @@
-build:
-	PYTHONPATH=src pyinstaller --name kaltsit --onefile --paths src src/cmd/main.py
+# Prefer the uv-managed venv (Python 3.12) when it exists; fall back to python3.
+PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 
-run:
-	. ./.env && make build && ./dist/kaltsit
+.PHONY: run run-stag text smoke build test lint typecheck config clean
+
+run: run-stag
 
 run-stag:
-	. ./.env && PYTHONPATH=src python3 ./src/cmd/main.py
+	PYTHONPATH=src $(PYTHON) -m kaltsit
 
+# One text turn: no microphone, no TTS. Good for checking the brain.
+text:
+	PYTHONPATH=src $(PYTHON) -m kaltsit --text "$(PROMPT)"
+
+# Single voice turn, then exit.
+once:
+	PYTHONPATH=src $(PYTHON) -m kaltsit --once -v
+
+smoke:
+	PYTHONPATH=src $(PYTHON) scripts/smoke.py
+
+# Regenerate config.toml and .env.example from src/kaltsit/config.py::SETTINGS.
+config:
+	PYTHONPATH=src $(PYTHON) -m kaltsit.config --write
+
+print-config:
+	PYTHONPATH=src $(PYTHON) -m kaltsit --print-config
+
+build:
+	$(PYTHON) -m PyInstaller --name kaltsit --onefile --paths src \
+		--specpath build --workpath build --distpath dist src/kaltsit/__main__.py
+
+# Runs on stdlib alone: no numpy, no torch, no models, no API keys.
+test:
+	PYTHONPATH=src $(PYTHON) -m unittest discover -s tests -t . -v
+
+lint:
+	$(PYTHON) -m ruff check src tests
+	$(PYTHON) -m ruff format --check src tests
+
+typecheck:
+	$(PYTHON) -m pyright
+
+clean:
+	rm -rf build dist .pytest_cache .ruff_cache
+	find . -name '__pycache__' -type d -prune -exec rm -rf {} +

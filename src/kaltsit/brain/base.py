@@ -1,0 +1,37 @@
+"""The one interface every LLM provider implements.
+
+Adding a model means adding a module that satisfies this Protocol, a transport in
+``kaltsit.api``, and one entry in ``kaltsit.brain.providers`` — no edits to the
+pipeline.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Protocol, runtime_checkable
+
+from kaltsit.api.types import Message
+
+
+def split_system(messages: Sequence[Message]) -> tuple[str, list[Message]]:
+    """Separate the system message(s) from the conversation.
+
+    SDKs disagree about whether ``system`` is a message or a parameter, so the
+    canonical list is split once, here, instead of in every provider.
+    """
+    system = "\n\n".join(message["content"] for message in messages if message["role"] == "system")
+    conversation: list[Message] = [
+        Message(role=message["role"], content=message["content"])
+        for message in messages
+        if message["role"] != "system"
+    ]
+    return system, conversation
+
+
+@runtime_checkable
+class Brain(Protocol):
+    name: str
+
+    def generate(self, messages: Sequence[Message]) -> str:
+        """Return the assistant's reply for a full OpenAI-style message list."""
+        ...

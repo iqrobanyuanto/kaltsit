@@ -1,41 +1,140 @@
 # Kaltsit AI Agent
 
-An AI agent capable of speaking with users, built with Python.
+A voice assistant with a Kaltsit persona: microphone → speech-to-text → LLM →
+text-to-speech → speaker.
 
-## Features
-
-- Voice input via speech recognition
-- AI responses using OpenAI GPT
-- Text-to-speech output
-- Conversational interface
+```
+mic ──► VAD ──► Whisper ──► brain (Gemma / Claude / OpenRouter) ──► Qwen3-TTS ──► speaker
+```
 
 ## Setup
 
-1. Install dependencies:
-   ```bash
-   pip install -e .
-   ```
+The core install is deliberately light — no torch, no model weights. It is enough
+for `kaltsit --text` with the default gemma provider.
 
-2. Set up OpenAI API key:
-   ```bash
-   export OPENAI_API_KEY="your-api-key-here"
-   ```
+| Goal | Command |
+|---|---|
+| Text/LLM only (gemma) | `uv sync` |
+| + Claude | `uv sync --extra claude` |
+| + OpenRouter | `uv sync --extra openrouter` |
+| Voice loop (local Whisper + Qwen3-TTS) | `uv sync --extra local` |
+| Voice + Claude + dev tools | `uv sync --extra local --extra claude --extra dev` |
 
-3. Run the agent:
-   ```bash
-   kaltsit
-   ```
+The `local` extra is the heavy one (~2–3 GB with CUDA torch). There is no `all`
+extra on purpose — combine the ones you need (pip: `-e ".[local,claude,dev]"`).
+
+```bash
+uv sync --extra local --extra dev
+uv run kaltsit --text "hi"      # no speech models needed
+```
+
+Without uv:
+
+```bash
+python3.12 -m venv .venv && . .venv/bin/activate
+pip install -e ".[local,dev]"   # or just ".[dev]" for text-only
+```
+
+If a runtime path needs a missing package, the error names the exact extra to
+install (e.g. `install the local speech extra: pip install 'kaltsit-ai-agent[local]'`).
+
+You need a GPU for reasonable latency (CPU works but is slow), plus reference
+audio for voice cloning: put the path + transcript in
+`assets/voice/kaltsit/manifest.json` (see that folder's README).
+
+## Run
+
+```bash
+uv run kaltsit            # voice loop
+uv run kaltsit --once -v  # one voice turn, verbose
+uv run kaltsit --text "hi"  # text-only: no mic, no TTS
+```
+
+Or via make (`make` picks `.venv` automatically once it exists):
+
+```bash
+make run                 # voice loop
+make once                # one voice turn, verbose
+make text PROMPT="hi"    # text-only turn: no mic, no TTS
+python -m kaltsit --help
+```
+
+`kaltsit --text "..."` constructs only the LLM client, so it's the fastest way to
+check a provider without loading any speech model.
+
+## Configuration
+
+All settings live in one place: `config.toml` (every key is annotated with the
+environment variable that overrides it). It is generated from the
+`SETTINGS` table in `src/kaltsit/config.py`, so the two can never drift.
+
+Precedence, highest first:
+
+```
+process environment  >  .env  >  config.toml  >  defaults in config.py
+```
+
+```bash
+cp .env.example .env      # every override, already documented
+make config               # regenerate config.toml + .env.example
+kaltsit --print-config    # what is actually in effect (secrets masked)
+```
+
+Secrets (`CLAUDE_API_KEY`, `OPEN_ROUTER_API_KEY`, `GEMMA_API_KEY`) are env-only
+and are never accepted from `config.toml`. Only the selected provider's
+credentials are required.
+
+The most-touched keys:
+
+| Key | Default | Notes |
+|---|---|---|
+| `brain.provider` | `gemma` | env `BRAIN_CLIENT`; `gemma` \| `claude` \| `openrouter` |
+| `brain.gemma_base_url` | ngrok tunnel | env `GEMMA_BASE_URL`; temporary host, replace it |
+| `brain.claude_model` | `claude-haiku-4-5-20251001` | env `CLAUDE_MODEL` |
+| `brain.openrouter_model` | `poolside/laguna-xs-2.1:free` | env `OPENROUTER_MODEL` |
+| `stt.model_id` / `stt.device` | whisper-large-v3-turbo / auto | env `STT_MODEL`, `STT_DEVICE` |
+| `tts.model_id` / `tts.dtype` | Qwen3-TTS 0.6B / bfloat16 | env `TTS_MODEL`, `TTS_DTYPE` |
+| `tts.voice_manifest` | `assets/voice/kaltsit/manifest.json` | env `VOICE_MANIFEST` |
+| `audio.silence_threshold` | `0.009` | env `SILENCE_THRESHOLD`, RMS gate |
+| `memory.max_turns` / `max_chars` | `8` / `6000` | env `MEMORY_MAX_TURNS`, `MEMORY_MAX_CHARS` |
+
+`KALTSIT_CONFIG` (or `--config PATH`) selects a different config file.
+
+## Tests
+
+```bash
+make test    # stdlib only: no numpy, torch, models, mic, or API keys
+```
+
+Integration tests that need model weights are opt-in:
+
+```bash
+KALTSIT_SLOW=1 KALTSIT_TEST_AUDIO=/path/to/clip.wav pytest -m slow
+```
+
+## Layout
+
+```
+src/kaltsit/
+├── cli.py          argument parsing + wiring (only file with if __name__)
+├── pipeline.py     the turn loop; dependencies injected
+├── config.py       the only reader of os.environ; SETTINGS table = all config
+├── api/            transports: one call each, plain data out
+│   ├── gemma/ claude/ openrouter/     LLM requests
+│   ├── whisper/                       STT inference
+│   └── qwen_tts/                      TTS cloning + generation
+├── audio/          vad.py (pure state machine), capture, playback, io
+├── stt/            whisper.py adapter over api/whisper
+├── tts/            voice.py + stream.py (pure), qwen.py adapter over api/qwen_tts
+└── brain/          base.py (Protocol), persona, memory, agent, providers
+```
+
+Adding an LLM provider = one `api/` transport + one class and one registry row in
+`brain/providers.py`. Nothing else changes.
 
 ## Requirements
 
-- Python 3.8+
-- OpenAI API key
-- Microphone for voice input
-- Speakers for voice output
-
-## Development
-
-To run in development mode:
-```bash
-python -m src.main
-```
+- Python 3.12 (pinned in `.python-version`; 3.15 is blocked by onnxruntime wheels)
+- A microphone and speakers
+- GPU recommended (CUDA) for STT/TTS
+- Optional: an LLM endpoint or API key for the provider you pick

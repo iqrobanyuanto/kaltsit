@@ -13,6 +13,7 @@ env/
 # Environment / secrets
 .env
 .env.*
+!.env.example
 
 # Testing / tooling
 .pytest_cache/
@@ -39,3 +40,9 @@ htmlcov/
 *.pt
 *.bin
 *.safetensors
+
+# Local runtime data (recordings, caches)
+data/
+
+# Local AI context docs (not committed)
+# ai-docs/

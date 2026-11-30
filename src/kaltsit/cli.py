@@ -1,0 +1,128 @@
+"""Command-line entry point: argument parsing and object wiring only."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import signal
+import sys
+from dataclasses import replace
+
+from kaltsit import __version__
+from kaltsit.brain.providers import build_agent
+from kaltsit.config import BRAIN_PROVIDERS, Config, describe
+from kaltsit.errors import KaltsitError
+
+log = logging.getLogger("kaltsit")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="kaltsit",
+        description="Voice AI agent with a Kaltsit persona.",
+    )
+    parser.add_argument("--provider", choices=BRAIN_PROVIDERS, help="override BRAIN_CLIENT")
+    parser.add_argument("--config", metavar="PATH", help="config file (default: ./config.toml)")
+    parser.add_argument(
+        "--text",
+        metavar="PROMPT",
+        help="one text turn: print the reply and exit (no microphone, no TTS)",
+    )
+    parser.add_argument("--once", action="store_true", help="exit after one voice turn")
+    parser.add_argument(
+        "--strict", action="store_true", help="re-raise turn errors instead of continuing"
+    )
+    parser.add_argument(
+        "--print-config",
+        action="store_true",
+        help="print the effective configuration (secrets masked) and exit",
+    )
+    parser.add_argument("-v", "--verbose", action="store_true", help="debug logging")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    return parser
+
+
+def configure_logging(verbose: bool, level: str = "INFO") -> None:
+    logging.basicConfig(
+        level=logging.DEBUG if verbose else getattr(logging, level.upper(), logging.INFO),
+        format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    for noisy in ("urllib3", "httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
+def _install_sigterm_handler() -> None:
+    """Treat SIGTERM like Ctrl-C so the mic stream is released."""
+
+    def handler(signum, frame):  # pragma: no cover - signal path
+        raise KeyboardInterrupt
+
+    try:
+        signal.signal(signal.SIGTERM, handler)
+    except ValueError:  # not main thread (e.g. tests)
+        pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+
+    try:
+        config = Config.from_env(config_path=args.config)
+    except KaltsitError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+
+    if args.print_config:
+        print(describe(config), end="")
+        return 0
+
+    configure_logging(args.verbose, config.log_level)
+    if args.provider:
+        config = replace(config, brain=replace(config.brain, provider=args.provider))
+
+    if args.text:
+        try:
+            agent = build_agent(config)
+            reply = agent.respond(args.text)
+        except KaltsitError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        print(reply)
+        return 0
+
+    # Heavy imports happen only on the voice path, so --text stays fast.
+    from kaltsit.audio.capture import Microphone
+    from kaltsit.audio.playback import Speaker
+    from kaltsit.pipeline import Pipeline
+    from kaltsit.stt.whisper import WhisperSTT
+    from kaltsit.tts.qwen import QwenTTS
+
+    try:
+        pipeline = Pipeline(
+            mic=Microphone(config.audio),
+            stt=WhisperSTT(config.stt),
+            agent=build_agent(config),
+            tts=QwenTTS(config.tts),
+            speaker=Speaker(),
+            config=config,
+            strict=args.strict,
+        )
+    except KaltsitError as exc:
+        print(f"startup failed: {exc}", file=sys.stderr)
+        return 1
+
+    _install_sigterm_handler()
+    if args.once:
+        try:
+            pipeline.run_once()
+        except KeyboardInterrupt:
+            pass
+        return 0
+
+    pipeline.run()
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

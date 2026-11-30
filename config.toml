@@ -1,0 +1,49 @@
+# Kaltsit configuration.
+#
+# Edit freely: values here override the built-in defaults.
+# Environment variables override this file. Precedence:
+#     process env  >  .env  >  config.toml  >  defaults
+#
+# Regenerate with `make config` (this file is generated).
+# Secrets are env-only and never written here.
+
+[audio]
+sample_rate = 16000  # env: SAMPLE_RATE
+channels = 1  # env: CHANNELS
+chunk_duration = 0.1  # env: CHUNK_DURATION
+silence_threshold = 0.009  # env: SILENCE_THRESHOLD
+silence_duration = 1.8  # env: SILENCE_DURATION
+idle_timeout = 30.0  # env: IDLE_TIMEOUT
+max_speech_duration = 30.0  # env: MAX_SPEECH_DURATION
+warmup_duration = 2.0  # env: WARMUP_DURATION
+min_speech_duration = 0.2  # env: MIN_SPEECH_DURATION
+
+[stt]
+model_id = "openai/whisper-large-v3-turbo"  # env: STT_MODEL
+device = ""  # env: STT_DEVICE
+
+[tts]
+model_id = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"  # env: TTS_MODEL
+device = ""  # env: TTS_DEVICE
+dtype = "bfloat16"  # env: TTS_DTYPE
+language = "Auto"  # env: TTS_LANGUAGE
+pipelined = true  # env: TTS_PIPELINED
+voice_manifest = "assets/voice/kaltsit/manifest.json"  # env: VOICE_MANIFEST
+
+[memory]
+max_turns = 8  # env: MEMORY_MAX_TURNS
+max_chars = 6000  # env: MEMORY_MAX_CHARS
+
+[brain]
+provider = "gemma"  # env: BRAIN_CLIENT
+request_timeout = 60.0  # env: REQUEST_TIMEOUT
+claude_model = "claude-haiku-4-5-20251001"  # env: CLAUDE_MODEL
+claude_max_tokens = 1024  # env: CLAUDE_MAX_TOKENS
+openrouter_model = "poolside/laguna-xs-2.1:free"  # env: OPENROUTER_MODEL
+gemma_base_url = "https://panda-fit-forcibly.ngrok-free.app"  # env: GEMMA_BASE_URL
+gemma_model = ""  # env: GEMMA_MODEL
+# env only: CLAUDE_API_KEY, OPEN_ROUTER_API_KEY, GEMMA_API_KEY
+
+[general]
+log_level = "INFO"  # env: LOG_LEVEL
+data_dir = "data"  # env: DATA_DIR

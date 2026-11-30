@@ -1,0 +1,88 @@
+"""Agent behaviour: prompt shape, history flow, empty-response handling."""
+
+from __future__ import annotations
+
+import unittest
+
+from kaltsit.brain.agent import KaltsitAgent
+from kaltsit.brain.memory import ConversationMemory
+from kaltsit.errors import ProviderError
+
+
+class FakeBrain:
+    name = "fake"
+
+    def __init__(self, replies=None):
+        self.replies = list(replies or ["fine."])
+        self.calls: list[list[dict]] = []
+
+    def generate(self, messages):
+        self.calls.append([dict(m) for m in messages])
+        return self.replies.pop(0) if self.replies else ""
+
+
+class TestAgent(unittest.TestCase):
+    def test_system_prompt_is_first_and_user_is_last(self):
+        brain = FakeBrain()
+        agent = KaltsitAgent(brain, ConversationMemory())
+        agent.respond("hello")
+        messages = brain.calls[0]
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertIn("Kaltsit", messages[0]["content"])
+        self.assertEqual(messages[-1], {"role": "user", "content": "hello"})
+
+    def test_history_is_sent_as_turns(self):
+        brain = FakeBrain(["first reply", "second reply"])
+        agent = KaltsitAgent(brain, ConversationMemory(max_turns=5, max_chars=10000))
+        agent.respond("q1")
+        agent.respond("q2")
+
+        second = brain.calls[1]
+        self.assertEqual([m["role"] for m in second], ["system", "user", "assistant", "user"])
+        self.assertEqual(second[1]["content"], "q1")
+        self.assertEqual(second[2]["content"], "first reply")
+        self.assertEqual(second[3]["content"], "q2")
+
+    def test_input_is_stripped(self):
+        brain = FakeBrain()
+        agent = KaltsitAgent(brain)
+        agent.respond("  hi  ")
+        self.assertEqual(brain.calls[0][-1]["content"], "hi")
+
+    def test_empty_input_rejected_without_calling_brain(self):
+        brain = FakeBrain()
+        agent = KaltsitAgent(brain)
+        with self.assertRaises(ProviderError):
+            agent.respond("   ")
+        self.assertEqual(brain.calls, [])
+
+    def test_empty_reply_raises_and_does_not_pollute_history(self):
+        brain = FakeBrain([""])
+        agent = KaltsitAgent(brain)
+        with self.assertRaises(ProviderError):
+            agent.respond("hello")
+        self.assertEqual(len(agent.memory), 0)
+
+    def test_none_reply_raises(self):
+        class NoneBrain:
+            name = "none"
+
+            def generate(self, messages):
+                return None
+
+        agent = KaltsitAgent(NoneBrain())
+        with self.assertRaises(ProviderError):
+            agent.respond("hello")
+
+    def test_reset_clears_history(self):
+        brain = FakeBrain(["a", "b"])
+        agent = KaltsitAgent(brain)
+        agent.respond("one")
+        agent.reset()
+        self.assertFalse(agent.use_memory)
+        agent.respond("two")
+        self.assertEqual([m["role"] for m in brain.calls[1]], ["system", "user"])
+
+
+if __name__ == "__main__":
+    unittest.main()
