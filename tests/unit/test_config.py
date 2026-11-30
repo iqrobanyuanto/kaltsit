@@ -137,7 +137,7 @@ class TestDotenv(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / ".env"
             path.write_text(
-                "# comment\nBRAIN_CLIENT=claude\nCLAUDE_API_KEY=\"secret\"\n"
+                '# comment\nBRAIN_CLIENT=claude\nCLAUDE_API_KEY="secret"\n'
                 "OPENROUTER_MODEL='x/y'\n\nBROKEN_LINE\n",
                 encoding="utf-8",
             )

@@ -29,9 +29,7 @@ class VoiceManifestCase(unittest.TestCase):
 
 class TestVoiceManifest(VoiceManifestCase):
     def test_loads_relative_audio(self):
-        manifest = self.write(
-            {"references": [{"audio": "ref.wav", "text": "hello"}]}
-        )
+        manifest = self.write({"references": [{"audio": "ref.wav", "text": "hello"}]})
         voice = load_voice_prompt(manifest)
         self.assertEqual(len(voice.references), 1)
         self.assertEqual(voice.references[0].audio, self.audio)
@@ -39,9 +37,7 @@ class TestVoiceManifest(VoiceManifestCase):
         self.assertTrue(voice.x_vector_only_mode)
 
     def test_absolute_audio_kept(self):
-        manifest = self.write(
-            {"references": [{"audio": str(self.audio), "text": "hello"}]}
-        )
+        manifest = self.write({"references": [{"audio": str(self.audio), "text": "hello"}]})
         voice = load_voice_prompt(manifest)
         self.assertEqual(voice.references[0].audio, self.audio)
 

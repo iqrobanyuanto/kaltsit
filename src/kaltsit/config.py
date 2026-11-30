@@ -107,8 +107,15 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("brain", "gemma_model", "GEMMA_MODEL", "", "str"),
     # -- secrets (env only) ------------------------------------------------
     Setting("brain", "claude_api_key", "CLAUDE_API_KEY", "", "str", secret=True),
-    Setting("brain", "openrouter_api_key", "OPEN_ROUTER_API_KEY", "", "str",
-            aliases=("OPENROUTER_API_KEY",), secret=True),
+    Setting(
+        "brain",
+        "openrouter_api_key",
+        "OPEN_ROUTER_API_KEY",
+        "",
+        "str",
+        aliases=("OPENROUTER_API_KEY",),
+        secret=True,
+    ),
     Setting("brain", "gemma_api_key", "GEMMA_API_KEY", "", "str", secret=True),
     # -- general -----------------------------------------------------------
     Setting("general", "log_level", "LOG_LEVEL", "INFO", "str"),
@@ -237,8 +244,11 @@ def _choice(
 
 
 def _section(resolved: dict[tuple[str, str], Any], section: str) -> dict[str, Any]:
-    return {setting.key: resolved[(section, setting.key)] for setting in SETTINGS
-            if setting.section == section}
+    return {
+        setting.key: resolved[(section, setting.key)]
+        for setting in SETTINGS
+        if setting.section == section
+    }
 
 
 def default_config() -> Config:
