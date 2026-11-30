@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import unittest
 from unittest import mock
 
 from kaltsit.brain.providers import PROVIDERS, build_agent, build_brain
-from kaltsit.config import BRAIN_PROVIDERS, STT_ENGINES, TTS_ENGINES, Config
+from kaltsit.config import BRAIN_PROVIDERS, STT_ENGINES, TTS_ENGINES, Config, SttConfig
 from kaltsit.errors import ConfigError
 from kaltsit.stt import ENGINES as STT_ENGINE_MAP
-from kaltsit.stt import build_stt
+from kaltsit.stt import build_stt, require_api_key
 from kaltsit.tts import ENGINES as TTS_ENGINE_MAP
 from kaltsit.tts import build_tts
 
@@ -76,17 +77,34 @@ class TestEngines(unittest.TestCase):
         self.assertEqual(tuple(STT_ENGINE_MAP), STT_ENGINES)
         self.assertEqual(tuple(TTS_ENGINE_MAP), TTS_ENGINES)
 
-    def test_build_fails_clearly_when_no_engine_is_registered(self):
+    def test_build_stt_reports_the_missing_key(self):
         config = Config.from_env({}, load_env_file=False, load_config_file=False)
         with self.assertRaises(ConfigError) as ctx:
             build_stt(config)
-        self.assertIn("no stt engine registered", str(ctx.exception))
+        self.assertIn("STT_API_KEY", str(ctx.exception))
 
     def test_build_tts_reports_the_missing_elevenlabs_key(self):
         config = Config.from_env({}, load_env_file=False, load_config_file=False)
         with self.assertRaises(ConfigError) as ctx:
             build_tts(config)
-        self.assertIn("ELEVENLABS_API_KEY", str(ctx.exception))
+        self.assertIn("TTS_API_KEY", str(ctx.exception))
+
+    def test_registered_stt_engine_gets_the_generic_api_key(self):
+        class ApiStt:
+            def __init__(self, cfg):
+                self.key = require_api_key(cfg)
+
+        config = Config.from_env(
+            {"STT_API_KEY": "secret"}, load_env_file=False, load_config_file=False
+        )
+        config = dataclasses.replace(config, stt=dataclasses.replace(config.stt, engine="fake"))
+        with mock.patch.dict(STT_ENGINE_MAP, {"fake": ApiStt}):
+            self.assertEqual(build_stt(config).key, "secret")
+
+    def test_require_api_key_names_the_env_var(self):
+        with self.assertRaises(ConfigError) as ctx:
+            require_api_key(SttConfig(engine="x", api_key=""))
+        self.assertIn("STT_API_KEY", str(ctx.exception))
 
     def test_dispatch_uses_the_registry_not_a_branch(self):
         class FakeTts:

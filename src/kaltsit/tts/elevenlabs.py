@@ -13,19 +13,18 @@ from kaltsit.tts.stream import split_sentences, stream_audio
 
 class ElevenLabsTTS:
     def __init__(self, config: TtsConfig) -> None:
-        if not config.elevenlabs_api_key:
-            raise ConfigError("ELEVENLABS_API_KEY is required when TTS_ENGINE=elevenlabs")
-        if not config.elevenlabs_voice_id:
-            raise ConfigError("ELEVENLABS_VOICE_ID is required when TTS_ENGINE=elevenlabs")
+        api_key = config.require_api_key()
+        if not config.voice_id:
+            raise ConfigError("TTS_VOICE_ID is required when TTS_ENGINE=elevenlabs")
         self.config = config
-        self._client = ElevenLabsClient(config.elevenlabs_api_key)
+        self._client = ElevenLabsClient(api_key)
 
     def synthesize(self, text: str) -> tuple[Any, int]:
         """Generate audio for one sentence."""
         return self._client.synthesize(
             text,
-            voice_id=self.config.elevenlabs_voice_id,
-            model_id=self.config.elevenlabs_model,
+            voice_id=self.config.voice_id,
+            model_id=self.config.model,
         )
 
     def stream(self, text: str) -> Generator[tuple[Any, int], None, None]:

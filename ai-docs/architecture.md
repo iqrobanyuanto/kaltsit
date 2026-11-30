@@ -47,7 +47,7 @@ other `Exception` with `log.exception` (full traceback), then continues.
 | Seam | Interface | Implementations |
 |---|---|---|
 | `Mic` | `record() -> array` | `audio.capture.Microphone`; fakes in tests |
-| `Stt` | `transcribe(audio, sampling_rate) -> str` | none bundled: `stt.ENGINES` registry |
+| `Stt` | `transcribe(audio, sampling_rate) -> str` | `stt.elevenlabs.ElevenLabsStt` (+ registry) |
 | `Tts` | `stream(text) -> Iterable[(audio, sr)]` | `tts.elevenlabs.ElevenLabsTTS` (+ registry) |
 | `Speaker` | `play(audio, sr) -> None` | `audio.playback.Speaker` |
 | `Brain` | `generate(messages) -> str` (`Protocol`) | `brain.{gemma,claude,openrouter}` |
@@ -123,11 +123,12 @@ their blocking SDKs — so all brains expose the same `generate(messages)`.
 
 ## Speech engines are not bundled
 
-`stt/` and `tts/` are registries plus a factory. TTS ships one engine
-(ElevenLabs, streamed PCM over the official SDK); STT ships none:
+`stt/` and `tts/` are registries plus a factory. Both ship one engine, ElevenLabs,
+over the official SDK — TTS streams PCM per sentence, STT uploads one WAV per
+utterance:
 
 ```
-stt/__init__.py   ENGINES = {}  + build_stt(config)   # raises ConfigError when empty
+stt/__init__.py   ENGINES = {"elevenlabs": ElevenLabsStt} + build_stt(config)
 tts/__init__.py   ENGINES = {"elevenlabs": ElevenLabsTTS} + build_tts(config)
 tts/stream.py     sentence splitting + cancellable producer thread (pure)
 ```

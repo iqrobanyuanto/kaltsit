@@ -7,10 +7,10 @@ text-to-speech → speaker.
 mic ──► VAD ──► stt engine ──► brain (Gemma / Claude / OpenRouter) ──► tts engine ──► speaker
 ```
 
-The TTS engine ships as an ElevenLabs adapter (streamed PCM over the official
-SDK). STT is an empty slot: register your own (see "Bring your own speech
-engine" below). Both are registries, so nothing else in the code learns which
-provider you picked.
+Both engines ship as ElevenLabs adapters over the official SDK: TTS streams PCM
+per sentence, STT uploads one WAV per utterance to Scribe. Both are registries,
+so nothing else in the code learns which provider you picked — swap one with two
+lines (see "Bring your own speech engine" below).
 
 ## Setup
 
@@ -94,11 +94,12 @@ The most-touched keys:
 | `brain.gemma_base_url` | ngrok tunnel | env `GEMMA_BASE_URL`; temporary host, replace it |
 | `brain.claude_model` | `claude-haiku-4-5-20251001` | env `CLAUDE_MODEL` |
 | `brain.openrouter_model` | `poolside/laguna-xs-2.1:free` | env `OPENROUTER_MODEL` |
-| `stt.engine` / `tts.engine` | empty / `elevenlabs` | env `STT_ENGINE`, `TTS_ENGINE`; picks the registered adapter |
+| `stt.engine` / `tts.engine` | `elevenlabs` | env `STT_ENGINE`, `TTS_ENGINE`; picks the registered adapter |
+| `stt.model` | `scribe_v1` | env `STT_MODEL`; the transcription model |
 | `tts.pipelined` | `true` | env `TTS_PIPELINED`; overlap synth with playback |
-| `tts.elevenlabs_voice_id` | empty | env `ELEVENLABS_VOICE_ID`; the voice to speak with |
-| `tts.elevenlabs_model` | `eleven_multilingual_v2` | env `ELEVENLABS_MODEL` |
-| `tts.elevenlabs_api_key` | env only | `ELEVENLABS_API_KEY`; secret, never in `config.toml` |
+| `tts.voice_id` | empty | env `TTS_VOICE_ID`; the voice to speak with |
+| `tts.model` | `eleven_multilingual_v2` | env `TTS_MODEL` |
+| `stt.api_key` / `tts.api_key` | env only | `STT_API_KEY`, `TTS_API_KEY`; engine-agnostic, never in `config.toml` |
 | `audio.silence_threshold` | `0.009` | env `SILENCE_THRESHOLD`, RMS gate |
 | `memory.max_turns` / `max_chars` | `8` / `6000` | env `MEMORY_MAX_TURNS`, `MEMORY_MAX_CHARS` |
 
@@ -123,7 +124,7 @@ src/kaltsit/
 ├── api/            transports: one call each, plain data out
 │   └── gemma/ claude/ openrouter/     LLM requests
 ├── audio/          vad.py (pure state machine), capture, playback
-├── stt/            engine registry (empty; bring your own)
+├── stt/            engine registry (elevenlabs) + stream.py-free adapter
 ├── tts/            engine registry (elevenlabs) + stream.py (pure splitting)
 └── brain/          base.py (Protocol), persona, memory, agent, providers
 ```
@@ -133,9 +134,9 @@ Adding an LLM provider = one `api/` transport + one class and one registry row i
 
 ## Bring your own speech engine
 
-STT is an empty registry; TTS has one entry (`elevenlabs`). Any object satisfying
-the pipeline's protocols works — no base class, no registration ceremony beyond
-two lines:
+Both registries hold one entry (`elevenlabs`). Any object satisfying the
+pipeline's protocols works — no base class, no registration ceremony beyond two
+lines:
 
 ```python
 # stt:    transcribe(audio, sampling_rate=16000) -> str

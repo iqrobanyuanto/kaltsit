@@ -78,11 +78,14 @@ included in the returned audio. Both caps were conflated in 0.1.x.
 
 ## `src/kaltsit/stt/`
 
-`__init__.py` only: `ENGINES: dict[str, Callable[[SttConfig], Any]] = {}` (asserted
-against `STT_ENGINES` in config) and `build_stt(config, engine=None) -> Any`.
-No engine ships: with an empty registry it raises `ConfigError("no stt engine
-registered: ...")` naming both places to register one. An engine is any object
-with `transcribe(audio, sampling_rate=16000) -> str`.
+`__init__.py`: `ENGINES = {"elevenlabs": ElevenLabsStt}` (asserted against
+`STT_ENGINES`), `build_stt(config, engine=None) -> Any`, and `require_api_key(config)`
+for API-backed engines (delegates to `config.require_api_key()`, i.e. `STT_API_KEY`).
+An engine is any object with `transcribe(audio, sampling_rate=16000) -> str`.
+
+| Module | Symbols |
+|---|---|
+| `elevenlabs.py` | `ElevenLabsStt(SttConfig)` — requires `STT_API_KEY`, builds `ElevenLabsSttClient(config.require_api_key(), model=config.model)`, delegates `transcribe` |
 
 ## `src/kaltsit/tts/`
 
@@ -92,7 +95,7 @@ object with `stream(text) -> Iterable[(audio, sample_rate)]`.
 
 | Module | Symbols |
 |---|---|
-| `elevenlabs.py` | `ElevenLabsTTS(TtsConfig)` — requires `ELEVENLABS_API_KEY` + `ELEVENLABS_VOICE_ID` (both named in `ConfigError`), builds `ElevenLabsClient`, `synthesize(text)` delegates, `stream(text)` = `split_sentences` + `stream_audio` |
+| `elevenlabs.py` | `ElevenLabsTTS(TtsConfig)` — requires `TTS_API_KEY` (`config.api_key`) + `TTS_VOICE_ID` (`config.voice_id`) — engine-agnostic slot keys, plus `config.model` (both named in `ConfigError`), builds `ElevenLabsClient`, `synthesize(text)` delegates, `stream(text)` = `split_sentences` + `stream_audio` |
 | `stream.py` | `SENTENCE_BOUNDARY` (`[.。．！？!?…]` and newlines), `split_sentences(text)`, `pipeline(generator_fn, queue_size=1)` (cancellable producer thread), `stream_audio(sentences, synthesize, *, pipelined=True)`. Pure stdlib |
 
 ## `src/kaltsit/api/`
@@ -106,6 +109,7 @@ config/persona knowledge. Empty `__init__.py` at the package level (so importing
 | `types.py` | `Completion(text, model=None, finish_reason=None)` — the only type crossing into `brain/` |
 | `claude/client.py` | `ClaudeClient(api_key, *, timeout=60, max_retries=2, client=None)`; `complete(messages, *, system, model, max_tokens)`. Joins text blocks, raises on no-text-block, wraps SDK errors in `ProviderError`. SDK imported in `__init__`; `client` injectable for tests |
 | `openrouter/client.py` | `OpenRouterClient(api_key, *, client=None)`; `complete(messages, *, model)`. Validates choices/message, wraps errors |
+| `elevenlabs/stt.py` | `ElevenLabsSttClient(api_key, *, model="scribe_v1", timeout=60, client=None)`; `transcribe(array, sampling_rate) -> str` (empty array → `""`); module-level `to_wav_bytes(audio, sample_rate)` writes 16-bit mono WAV via soundfile; uploads `("audio.wav", bytes)` to `speech_to_text.convert(model_id=…)`; failures → `TranscriptionError` with status/body |
 | `elevenlabs/client.py` | `ElevenLabsClient(api_key, *, output_format="pcm_24000", timeout=60, client=None)`; `synthesize(text, *, voice_id, model_id) -> (float32 array, sample_rate)`; module-level `to_audio(bytes)` and `sample_rate(fmt)`. SDK imported lazily, injectable for tests; failures → `SynthesisError` (status + body when the SDK reports one) |
 | `gemma/client.py` | `GemmaClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)` (static), `complete(messages)` — one stdlib `urllib` POST (`HTTPError` → `ProviderError` with status + body; any other failure names `GEMMA_BASE_URL`) |
 
@@ -144,5 +148,7 @@ build arguments → call client → return `completion.text`.
 | `unit/test_api_gemma.py` | URL/headers/payload construction, response parsing |
 | `unit/test_api_elevenlabs.py` | SDK kwargs, PCM decoding, empty/voice guards, API error status |
 | `unit/test_tts_elevenlabs.py` | adapter registration, key/voice validation, sentence order |
+| `unit/test_api_elevenlabs_stt.py` | WAV header/rate, model + file kwargs, empty audio, API error status |
+| `unit/test_stt_elevenlabs.py` | adapter registration, key guard, model wiring, `build_stt` config |
 
 Unit suite: 149 tests; needs core deps only (no torch/models/network/keys).

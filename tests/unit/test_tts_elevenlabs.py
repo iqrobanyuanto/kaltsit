@@ -16,9 +16,9 @@ def config(**overrides) -> TtsConfig:
         "engine": "elevenlabs",
         "language": "Auto",
         "pipelined": False,
-        "elevenlabs_voice_id": "v1",
-        "elevenlabs_model": "eleven_multilingual_v2",
-        "elevenlabs_api_key": "key",
+        "voice_id": "v1",
+        "model": "eleven_multilingual_v2",
+        "api_key": "key",
     }
     values.update(overrides)
     return TtsConfig(**values)
@@ -30,13 +30,13 @@ class TestAdapter(unittest.TestCase):
 
     def test_missing_api_key_rejected(self):
         with self.assertRaises(ConfigError) as ctx:
-            ElevenLabsTTS(config(elevenlabs_api_key=""))
-        self.assertIn("ELEVENLABS_API_KEY", str(ctx.exception))
+            ElevenLabsTTS(config(api_key=""))
+        self.assertIn("TTS_API_KEY", str(ctx.exception))
 
     def test_missing_voice_id_rejected(self):
         with self.assertRaises(ConfigError) as ctx:
-            ElevenLabsTTS(config(elevenlabs_voice_id=""))
-        self.assertIn("ELEVENLABS_VOICE_ID", str(ctx.exception))
+            ElevenLabsTTS(config(voice_id=""))
+        self.assertIn("TTS_VOICE_ID", str(ctx.exception))
 
     def test_build_tts_uses_the_config_section(self):
         config = _full_config()
@@ -73,7 +73,7 @@ def _full_config():
     from kaltsit.config import Config
 
     return Config.from_env(
-        {"ELEVENLABS_API_KEY": "k", "ELEVENLABS_VOICE_ID": "v"},
+        {"TTS_API_KEY": "k", "TTS_VOICE_ID": "v"},
         load_env_file=False,
         load_config_file=False,
     )

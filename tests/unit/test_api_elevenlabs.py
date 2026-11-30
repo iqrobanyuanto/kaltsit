@@ -49,11 +49,11 @@ class TestTransport(unittest.TestCase):
     def test_missing_key_rejected(self):
         with self.assertRaises(ConfigError) as ctx:
             ElevenLabsClient("")
-        self.assertIn("ELEVENLABS_API_KEY", str(ctx.exception))
+        self.assertIn("TTS_API_KEY", str(ctx.exception))
 
     def test_sample_rate_from_format(self):
         self.assertEqual(sample_rate("pcm_22050"), 22050)
-        self.assertEqual(ElevenLabsClient("k").sample_rate, 24000)
+        self.assertEqual(ElevenLabsClient("k", client=FakeSdk()).sample_rate, 24000)
         with self.assertRaises(ConfigError):
             sample_rate("bogus")
 

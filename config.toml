@@ -19,15 +19,17 @@ warmup_duration = 2.0  # env: WARMUP_DURATION
 min_speech_duration = 0.2  # env: MIN_SPEECH_DURATION
 
 [stt]
-engine = ""  # env: STT_ENGINE
+engine = "elevenlabs"  # env: STT_ENGINE
+model = "scribe_v1"  # env: STT_MODEL
+# env only: STT_API_KEY
 
 [tts]
 engine = "elevenlabs"  # env: TTS_ENGINE
 language = "Auto"  # env: TTS_LANGUAGE
 pipelined = true  # env: TTS_PIPELINED
-elevenlabs_voice_id = ""  # env: ELEVENLABS_VOICE_ID
-elevenlabs_model = "eleven_multilingual_v2"  # env: ELEVENLABS_MODEL
-# env only: ELEVENLABS_API_KEY
+voice_id = ""  # env: TTS_VOICE_ID
+model = "eleven_multilingual_v2"  # env: TTS_MODEL
+# env only: TTS_API_KEY
 
 [memory]
 max_turns = 8  # env: MEMORY_MAX_TURNS

@@ -63,7 +63,7 @@ problem is in audio or in the engine you registered.
 
 ## 6. Speech engines are registries
 
-`stt/ENGINES` is empty; `tts/ENGINES` holds `elevenlabs`. `build_stt`/`build_tts`
+`stt/ENGINES` and `tts/ENGINES` both hold `elevenlabs`. `build_stt`/`build_tts`
 raise `ConfigError("no stt engine registered: ...")` before anything heavy loads,
 so a missing adapter fails at startup with a pointer to both places to register
 it. Do not add an `if engine == ...` branch; register a factory instead.
@@ -152,6 +152,8 @@ voice loop needs an engine you register.
 
 - `elevenlabs` → the bundled TTS engine's SDK
 - `dev` → pytest/ruff/pyright/pyinstaller
+- Credentials: `STT_API_KEY` / `TTS_API_KEY` are the engine-agnostic secrets; a new
+  adapter reads `config.api_key` (STT engines: `stt.require_api_key(config)`).
 - Provider SDKs (`anthropic`, `openrouter`) are **not** extras or core deps;
   install the one you use (`uv pip install anthropic`, gemma needs none).
 - There is no `local` extra: a speech engine brings its own dependencies when you

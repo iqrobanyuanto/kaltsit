@@ -36,7 +36,7 @@ make build
 
 Pipeline: **mic → VAD → stt engine → brain → tts engine → speaker**. Only the
 brain ships implementations; `stt` and `tts` are empty registries you fill with
-your own adapter; TTS ships with ElevenLabs (no voice-clone machinery exists). Entry point is
+your own adapter; both slots ship with ElevenLabs (no voice-clone machinery). Entry point is
 `kaltsit.cli:main`; the turn loop is `kaltsit.pipeline.Pipeline`.
 
 ```
@@ -54,7 +54,8 @@ src/kaltsit/
 │   ├── vad.py      SpeechSegmenter: pure RMS state machine, no numpy
 │   ├── capture.py  Microphone (sounddevice.InputStream)
 │   └── playback.py Speaker (sd.play + wait)
-├── stt/__init__.py ENGINE registry (empty) + build_stt
+├── stt/__init__.py ENGINE registry (elevenlabs) + build_stt
+├── stt/elevenlabs.py ElevenLabsStt: float32 utterance -> WAV -> Scribe
 ├── tts/__init__.py ENGINE registry (elevenlabs) + build_tts
 ├── tts/elevenlabs.py ElevenLabsTTS: sentences -> SDK -> float32 PCM
 ├── tts/stream.py   split_sentences + cancellable producer pipeline (pure)
@@ -89,6 +90,9 @@ history, message roles, manifests or sentence streaming belongs above it.
   change that reads a file or env directly breaks the `--print-config` contract.
 - **Imports**: the package is `kaltsit` (src layout). No `services.*` or
   `src.services.*` imports; no `PYTHONPATH` hacks in code.
+- **Credentials are per slot, not per vendor**: `STT_API_KEY` / `TTS_API_KEY` are the
+  engine-agnostic secrets (`stt.api_key`, `tts.api_key`); `brain` keeps one key per
+  provider because three coexist.
 - **Optional dependencies**: heavy packages are extras, never core. Provider SDKs
   (`anthropic`, `openrouter`) are not declared anywhere — install the one you use.
   `dev` = tooling; `elevenlabs` = the bundled TTS engine's SDK.

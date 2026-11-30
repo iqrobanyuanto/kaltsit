@@ -39,7 +39,7 @@ CONFIG_PATH_ENV = "KALTSIT_CONFIG"
 BRAIN_PROVIDERS = ("gemma", "claude", "openrouter")
 #: Speech engines are not bundled: register your own adapter in
 #: ``kaltsit.stt.ENGINES`` / ``kaltsit.tts.ENGINES`` and add its name here.
-STT_ENGINES: tuple[str, ...] = ()
+STT_ENGINES = ("elevenlabs",)
 TTS_ENGINES = ("elevenlabs",)
 
 KINDS = ("str", "int", "float", "bool", "path")
@@ -73,14 +73,16 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("audio", "warmup_duration", "WARMUP_DURATION", 2.0, "float"),
     Setting("audio", "min_speech_duration", "MIN_SPEECH_DURATION", 0.2, "float"),
     # -- stt ---------------------------------------------------------------
-    Setting("stt", "engine", "STT_ENGINE", "", "str"),
+    Setting("stt", "engine", "STT_ENGINE", "elevenlabs", "str"),
+    Setting("stt", "model", "STT_MODEL", "scribe_v1", "str"),
+    Setting("stt", "api_key", "STT_API_KEY", "", "str", secret=True),
     # -- tts ---------------------------------------------------------------
     Setting("tts", "engine", "TTS_ENGINE", "elevenlabs", "str"),
     Setting("tts", "language", "TTS_LANGUAGE", "Auto", "str"),
     Setting("tts", "pipelined", "TTS_PIPELINED", True, "bool"),
-    Setting("tts", "elevenlabs_voice_id", "ELEVENLABS_VOICE_ID", "", "str"),
-    Setting("tts", "elevenlabs_model", "ELEVENLABS_MODEL", "eleven_multilingual_v2", "str"),
-    Setting("tts", "elevenlabs_api_key", "ELEVENLABS_API_KEY", "", "str", secret=True),
+    Setting("tts", "voice_id", "TTS_VOICE_ID", "", "str"),
+    Setting("tts", "model", "TTS_MODEL", "eleven_multilingual_v2", "str"),
+    Setting("tts", "api_key", "TTS_API_KEY", "", "str", secret=True),
     # -- memory ------------------------------------------------------------
     Setting("memory", "max_turns", "MEMORY_MAX_TURNS", 8, "int"),
     Setting("memory", "max_chars", "MEMORY_MAX_CHARS", 6000, "int"),
@@ -139,6 +141,14 @@ class AudioConfig:
 @dataclass(frozen=True)
 class SttConfig:
     engine: str
+    model: str = "scribe_v1"
+    api_key: str = ""
+
+    def require_api_key(self) -> str:
+        """Credential for API-based engines; names the env var when missing."""
+        if not self.api_key:
+            raise ConfigError("STT_API_KEY is required for an API-based stt engine")
+        return self.api_key
 
 
 @dataclass(frozen=True)
@@ -146,9 +156,15 @@ class TtsConfig:
     engine: str
     language: str
     pipelined: bool
-    elevenlabs_voice_id: str = ""
-    elevenlabs_model: str = "eleven_multilingual_v2"
-    elevenlabs_api_key: str = ""
+    api_key: str = ""
+    model: str = "eleven_multilingual_v2"
+    voice_id: str = ""
+
+    def require_api_key(self) -> str:
+        """Credential for API-based engines; names the env var when missing."""
+        if not self.api_key:
+            raise ConfigError("TTS_API_KEY is required for an API-based tts engine")
+        return self.api_key
 
 
 @dataclass(frozen=True)
