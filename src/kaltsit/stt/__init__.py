@@ -1,7 +1,8 @@
-"""Speech-to-text subsystem: engine registry.
+"""Speech-to-text subsystem: the engine registry.
 
-``ENGINES`` maps ``stt.engine`` to an adapter and ``build_stt`` is the only place
-the choice is made, so no caller branches on engine names.
+No engine ships with kaltsit. Write an adapter — anything with
+``transcribe(audio, sampling_rate=16000) -> str`` — add it to ``ENGINES``, and add
+the same name to ``STT_ENGINES`` in ``kaltsit.config``.
 """
 
 from __future__ import annotations
@@ -11,18 +12,20 @@ from typing import Any
 
 from kaltsit.config import STT_ENGINES, Config, SttConfig
 from kaltsit.errors import ConfigError
-from kaltsit.stt.whisper import WhisperSTT
 
-ENGINES: dict[str, Callable[[SttConfig], Any]] = {
-    "whisper": WhisperSTT,
-}
+ENGINES: dict[str, Callable[[SttConfig], Any]] = {}
 
 assert tuple(ENGINES) == STT_ENGINES, "engine registry and config disagree"
 
 
 def build_stt(config: Config, engine: str | None = None) -> Any:
-    """Instantiate the configured STT engine, failing loudly on unknown names."""
-    name = (engine or config.stt.engine or "whisper").strip().lower()
+    """Instantiate the configured STT engine, failing loudly when none exists."""
+    if not ENGINES:
+        raise ConfigError(
+            "no stt engine registered: add an adapter to kaltsit.stt.ENGINES "
+            "and its name to STT_ENGINES in config.py"
+        )
+    name = (engine or config.stt.engine).strip().lower()
     if name not in ENGINES:
         raise ConfigError(f"unknown stt engine {name!r}; choose from {sorted(ENGINES)}")
     return ENGINES[name](config.stt)

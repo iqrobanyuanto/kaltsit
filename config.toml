@@ -19,18 +19,12 @@ warmup_duration = 2.0  # env: WARMUP_DURATION
 min_speech_duration = 0.2  # env: MIN_SPEECH_DURATION
 
 [stt]
-engine = "whisper"  # env: STT_ENGINE
-model_id = "openai/whisper-large-v3-turbo"  # env: STT_MODEL
-device = ""  # env: STT_DEVICE
+engine = ""  # env: STT_ENGINE
 
 [tts]
-engine = "qwen"  # env: TTS_ENGINE
-model_id = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"  # env: TTS_MODEL
-device = ""  # env: TTS_DEVICE
-dtype = "bfloat16"  # env: TTS_DTYPE
+engine = ""  # env: TTS_ENGINE
 language = "Auto"  # env: TTS_LANGUAGE
 pipelined = true  # env: TTS_PIPELINED
-voice_manifest = "assets/voice/kaltsit/manifest.json"  # env: VOICE_MANIFEST
 
 [memory]
 max_turns = 8  # env: MEMORY_MAX_TURNS

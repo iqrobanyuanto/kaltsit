@@ -26,14 +26,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Local speech models: Whisper (STT) and Qwen3-TTS (TTS). Required for the
-# voice loop; not required for `kaltsit --text`.
-local = [
-    "torch>=2.1",
-    "transformers>=4.40",
-    "accelerate>=0.30",
-    "qwen-tts",
-]
+# No speech engine ships with kaltsit, so there is no `local` extra either:
+# a new STT/TTS adapter brings its own dependencies (add an extra here when you
+# add the adapter).
 
 # Everything the app can use, short of dev tooling.
 # (No `all` aggregate: a self-referential extra makes pip look for the

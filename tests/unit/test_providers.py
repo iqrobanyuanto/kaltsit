@@ -76,14 +76,30 @@ class TestEngines(unittest.TestCase):
         self.assertEqual(tuple(STT_ENGINE_MAP), STT_ENGINES)
         self.assertEqual(tuple(TTS_ENGINE_MAP), TTS_ENGINES)
 
-    def test_unknown_engine_raises_before_construction(self):
+    def test_build_fails_clearly_when_no_engine_is_registered(self):
         config = Config.from_env({}, load_env_file=False, load_config_file=False)
         with self.assertRaises(ConfigError) as ctx:
-            build_stt(config, "vosk")
-        self.assertIn("vosk", str(ctx.exception))
+            build_stt(config)
+        self.assertIn("no stt engine registered", str(ctx.exception))
         with self.assertRaises(ConfigError) as ctx:
-            build_tts(config, "piper")
-        self.assertIn("piper", str(ctx.exception))
+            build_tts(config)
+        self.assertIn("no tts engine registered", str(ctx.exception))
+
+    def test_dispatch_uses_the_registry_not_a_branch(self):
+        class FakeTts:
+            def __init__(self, cfg):
+                self.cfg = cfg
+
+        class FakeStt:
+            def __init__(self, cfg):
+                self.cfg = cfg
+
+        with mock.patch.dict(TTS_ENGINE_MAP, {"fake": FakeTts}), mock.patch.dict(
+            STT_ENGINE_MAP, {"fake": FakeStt}
+        ):
+            config = Config.from_env({}, load_env_file=False, load_config_file=False)
+            self.assertIsInstance(build_tts(config, "FAKE"), FakeTts)
+            self.assertIsInstance(build_stt(config, "fake"), FakeStt)
 
 
 if __name__ == "__main__":

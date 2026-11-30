@@ -37,8 +37,10 @@ DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.toml"
 CONFIG_PATH_ENV = "KALTSIT_CONFIG"
 
 BRAIN_PROVIDERS = ("gemma", "claude", "openrouter")
-STT_ENGINES = ("whisper",)
-TTS_ENGINES = ("qwen",)
+#: Speech engines are not bundled: register your own adapter in
+#: ``kaltsit.stt.ENGINES`` / ``kaltsit.tts.ENGINES`` and add its name here.
+STT_ENGINES: tuple[str, ...] = ()
+TTS_ENGINES: tuple[str, ...] = ()
 
 KINDS = ("str", "int", "float", "bool", "path")
 _TRUE = {"1", "true", "yes", "on"}
@@ -71,23 +73,11 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("audio", "warmup_duration", "WARMUP_DURATION", 2.0, "float"),
     Setting("audio", "min_speech_duration", "MIN_SPEECH_DURATION", 0.2, "float"),
     # -- stt ---------------------------------------------------------------
-    Setting("stt", "engine", "STT_ENGINE", "whisper", "str"),
-    Setting("stt", "model_id", "STT_MODEL", "openai/whisper-large-v3-turbo", "str"),
-    Setting("stt", "device", "STT_DEVICE", "", "str"),
+    Setting("stt", "engine", "STT_ENGINE", "", "str"),
     # -- tts ---------------------------------------------------------------
-    Setting("tts", "engine", "TTS_ENGINE", "qwen", "str"),
-    Setting("tts", "model_id", "TTS_MODEL", "Qwen/Qwen3-TTS-12Hz-0.6B-Base", "str"),
-    Setting("tts", "device", "TTS_DEVICE", "", "str"),
-    Setting("tts", "dtype", "TTS_DTYPE", "bfloat16", "str"),
+    Setting("tts", "engine", "TTS_ENGINE", "", "str"),
     Setting("tts", "language", "TTS_LANGUAGE", "Auto", "str"),
     Setting("tts", "pipelined", "TTS_PIPELINED", True, "bool"),
-    Setting(
-        "tts",
-        "voice_manifest",
-        "VOICE_MANIFEST",
-        PROJECT_ROOT / "assets" / "voice" / "kaltsit" / "manifest.json",
-        "path",
-    ),
     # -- memory ------------------------------------------------------------
     Setting("memory", "max_turns", "MEMORY_MAX_TURNS", 8, "int"),
     Setting("memory", "max_chars", "MEMORY_MAX_CHARS", 6000, "int"),
@@ -146,19 +136,13 @@ class AudioConfig:
 @dataclass(frozen=True)
 class SttConfig:
     engine: str
-    model_id: str
-    device: str
 
 
 @dataclass(frozen=True)
 class TtsConfig:
     engine: str
-    model_id: str
-    device: str
-    dtype: str
     language: str
     pipelined: bool
-    voice_manifest: Path
 
 
 @dataclass(frozen=True)
@@ -215,8 +199,11 @@ class Config:
         }
 
         _choice(resolved, "brain", "provider", BRAIN_PROVIDERS, "BRAIN_CLIENT")
-        _choice(resolved, "stt", "engine", STT_ENGINES, "STT_ENGINE")
-        _choice(resolved, "tts", "engine", TTS_ENGINES, "TTS_ENGINE")
+        # No bundled engines means nothing to validate until one is registered.
+        if STT_ENGINES:
+            _choice(resolved, "stt", "engine", STT_ENGINES, "STT_ENGINE")
+        if TTS_ENGINES:
+            _choice(resolved, "tts", "engine", TTS_ENGINES, "TTS_ENGINE")
 
         return cls(
             audio=AudioConfig(**_section(resolved, "audio")),

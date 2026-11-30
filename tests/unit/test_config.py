@@ -41,10 +41,10 @@ class TestDefaults(unittest.TestCase):
         self.assertEqual(config.audio.sample_rate, 16000)
         self.assertEqual(config.audio.channels, 1)
         self.assertEqual(config.memory.max_turns, 8)
-        self.assertEqual(config.stt.engine, "whisper")
-        self.assertEqual(config.stt.model_id, "openai/whisper-large-v3-turbo")
-        self.assertEqual(config.tts.engine, "qwen")
-        self.assertIn("Qwen3-TTS", config.tts.model_id)
+        # No speech engine ships with kaltsit; the selector starts empty.
+        self.assertEqual(config.stt.engine, "")
+        self.assertEqual(config.tts.engine, "")
+        self.assertTrue(config.tts.pipelined)
         self.assertEqual(config.log_level, "INFO")
 
     def test_whitespace_env_is_treated_as_unset(self):
@@ -57,11 +57,6 @@ class TestDefaults(unittest.TestCase):
 class TestOverrides(unittest.TestCase):
     def test_provider_is_normalized(self):
         self.assertEqual(make({"BRAIN_CLIENT": " CLAUDE "}).brain.provider, "claude")
-
-    def test_engines_are_normalized(self):
-        config = make({"STT_ENGINE": " WHISPER ", "TTS_ENGINE": "Qwen"})
-        self.assertEqual(config.stt.engine, "whisper")
-        self.assertEqual(config.tts.engine, "qwen")
 
     def test_audio_tunables(self):
         config = make(
@@ -77,16 +72,11 @@ class TestOverrides(unittest.TestCase):
         self.assertAlmostEqual(config.audio.idle_timeout, 5.0)
         self.assertAlmostEqual(config.audio.min_speech_duration, 0.3)
 
-    def test_relative_manifest_resolves_against_project_root(self):
-        config = make({"VOICE_MANIFEST": "assets/voice/x.json"})
-        self.assertTrue(config.tts.voice_manifest.is_absolute())
-        self.assertEqual(config.tts.voice_manifest, PROJECT_ROOT / "assets" / "voice" / "x.json")
+    def test_relative_path_resolves_against_project_root(self):
+        self.assertEqual(make({"DATA_DIR": "assets/tmp"}).data_dir, PROJECT_ROOT / "assets" / "tmp")
 
-    def test_absolute_manifest_is_kept(self):
-        self.assertEqual(
-            make({"VOICE_MANIFEST": "/tmp/x.json"}).tts.voice_manifest,
-            Path("/tmp/x.json"),
-        )
+    def test_absolute_path_is_kept(self):
+        self.assertEqual(make({"DATA_DIR": "/tmp/x"}).data_dir, Path("/tmp/x"))
 
     def test_openrouter_key_aliases(self):
         self.assertEqual(make({"OPEN_ROUTER_API_KEY": "k1"}).brain.openrouter_api_key, "k1")
@@ -102,14 +92,6 @@ class TestValidation(unittest.TestCase):
         with self.assertRaises(ConfigError) as ctx:
             make({"BRAIN_CLIENT": "gpt5"})
         self.assertIn("gpt5", str(ctx.exception))
-
-    def test_unknown_engines_rejected(self):
-        with self.assertRaises(ConfigError) as ctx:
-            make({"STT_ENGINE": "vosk"})
-        self.assertIn("vosk", str(ctx.exception))
-        with self.assertRaises(ConfigError) as ctx:
-            make({"TTS_ENGINE": "piper"})
-        self.assertIn("piper", str(ctx.exception))
 
     def test_bad_int_rejected(self):
         with self.assertRaises(ConfigError) as ctx:
@@ -205,9 +187,9 @@ class TestTomlFile(unittest.TestCase):
         self.assertEqual(config, default_config())
 
     def test_relative_path_resolves_to_project_root(self):
-        config = self.load('[tts]\nvoice_manifest = "assets/voice/x.json"\n')
-        self.assertTrue(config.tts.voice_manifest.is_absolute())
-        self.assertEqual(config.tts.voice_manifest.name, "x.json")
+        config = self.load('[general]\ndata_dir = "assets/x"\n')
+        self.assertTrue(config.data_dir.is_absolute())
+        self.assertEqual(config.data_dir.name, "x")
 
     def test_unknown_section_rejected(self):
         with self.assertRaises(ConfigError) as ctx:

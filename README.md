@@ -4,8 +4,12 @@ A voice assistant with a Kaltsit persona: microphone → speech-to-text → LLM 
 text-to-speech → speaker.
 
 ```
-mic ──► VAD ──► Whisper ──► brain (Gemma / Claude / OpenRouter) ──► Qwen3-TTS ──► speaker
+mic ──► VAD ──► stt engine ──► brain (Gemma / Claude / OpenRouter) ──► tts engine ──► speaker
 ```
+
+No speech engine is bundled: `stt` and `tts` are pluggable slots you fill with
+whatever provider you want (see "Bring your own speech engine" below). Only the
+brain and the audio loop ship working code.
 
 ## Setup
 
@@ -15,33 +19,28 @@ for `kaltsit --text` with the default gemma provider.
 | Goal | Command |
 |---|---|
 | Text/LLM only (gemma) | `uv sync` |
-| Voice loop (local Whisper + Qwen3-TTS) | `uv sync --extra local` |
-| Voice + dev tools | `uv sync --extra local --extra dev` |
-| Claude brain | `uv pip install anthropic` (on top of the above) |
+| + dev tools | `uv sync --extra dev` |
+| Claude brain | `uv pip install anthropic` |
 | OpenRouter brain | `uv pip install openrouter` |
 
-The `local` extra is the heavy one (~2–3 GB with CUDA torch). There is no `all`
-extra on purpose — combine the ones you need (pip: `-e ".[local,dev]"`). The
-Claude and OpenRouter SDKs are not declared at all; install only the one you use.
+There is no `all` extra on purpose — combine the ones you need (pip:
+`-e ".[dev]"`). The Claude and OpenRouter SDKs are not declared at all; install
+only the one you use.
 
 ```bash
-uv sync --extra local --extra dev
-uv run kaltsit --text "hi"      # no speech models needed
+uv sync --extra dev
+uv run kaltsit --text "hi"
 ```
 
 Without uv:
 
 ```bash
 python3.12 -m venv .venv && . .venv/bin/activate
-pip install -e ".[local,dev]"   # or just ".[dev]" for text-only
+pip install -e ".[dev]"
 ```
 
-If a runtime path needs a missing package, the error names the exact extra to
-install (e.g. `install the local speech extra: pip install 'kaltsit-ai-agent[local]'`).
-
-You need a GPU for reasonable latency (CPU works but is slow), plus reference
-audio for voice cloning: put the path + transcript in
-`assets/voice/kaltsit/manifest.json` (see that folder's README).
+You need a microphone and speakers for the voice loop, and a GPU for reasonable
+latency if your speech engine runs locally.
 
 ## Run
 
@@ -93,10 +92,8 @@ The most-touched keys:
 | `brain.gemma_base_url` | ngrok tunnel | env `GEMMA_BASE_URL`; temporary host, replace it |
 | `brain.claude_model` | `claude-haiku-4-5-20251001` | env `CLAUDE_MODEL` |
 | `brain.openrouter_model` | `poolside/laguna-xs-2.1:free` | env `OPENROUTER_MODEL` |
-| `stt.engine` / `tts.engine` | `whisper` / `qwen` | env `STT_ENGINE`, `TTS_ENGINE`; picks the adapter |
-| `stt.model_id` / `stt.device` | whisper-large-v3-turbo / auto | env `STT_MODEL`, `STT_DEVICE` |
-| `tts.model_id` / `tts.dtype` | Qwen3-TTS 0.6B / bfloat16 | env `TTS_MODEL`, `TTS_DTYPE` |
-| `tts.voice_manifest` | `assets/voice/kaltsit/manifest.json` | env `VOICE_MANIFEST` |
+| `stt.engine` / `tts.engine` | empty | env `STT_ENGINE`, `TTS_ENGINE`; picks the registered adapter |
+| `tts.language` / `tts.pipelined` | `Auto` / `true` | env `TTS_LANGUAGE`, `TTS_PIPELINED` |
 | `audio.silence_threshold` | `0.009` | env `SILENCE_THRESHOLD`, RMS gate |
 | `memory.max_turns` / `max_chars` | `8` / `6000` | env `MEMORY_MAX_TURNS`, `MEMORY_MAX_CHARS` |
 
@@ -105,14 +102,11 @@ The most-touched keys:
 ## Tests
 
 ```bash
-make test    # stdlib only: no numpy, torch, models, mic, or API keys
+make test    # core deps only: no models, mic, network, or API keys
 ```
 
-Integration tests that need model weights are opt-in:
-
-```bash
-KALTSIT_SLOW=1 KALTSIT_TEST_AUDIO=/path/to/clip.wav pytest -m slow
-```
+A slow, opt-in integration marker exists for whatever engine you add
+(`KALTSIT_SLOW=1 pytest -m slow`); nothing uses it today.
 
 ## Layout
 
@@ -122,18 +116,37 @@ src/kaltsit/
 ├── pipeline.py     the turn loop; dependencies injected
 ├── config.py       the only reader of os.environ; SETTINGS table = all config
 ├── api/            transports: one call each, plain data out
-│   ├── gemma/ claude/ openrouter/     LLM requests
-│   ├── whisper/                       STT inference
-│   └── qwen_tts/                      TTS cloning + generation
+│   └── gemma/ claude/ openrouter/     LLM requests
 ├── audio/          vad.py (pure state machine), capture, playback
-├── stt/            whisper.py adapter over api/whisper
-├── tts/            voice.py + stream.py (pure), qwen.py adapter over api/qwen_tts
+├── stt/            engine registry (empty; bring your own)
+├── tts/            engine registry (empty) + stream.py (pure sentence splitting)
 └── brain/          base.py (Protocol), persona, memory, agent, providers
 ```
 
 Adding an LLM provider = one `api/` transport + one class and one registry row in
-`brain/providers.py`. Nothing else changes. Speech engines work the same way: one
-adapter class + one row in `kaltsit.stt.ENGINES` or `kaltsit.tts.ENGINES`.
+`brain/providers.py`. Nothing else changes.
+
+## Bring your own speech engine
+
+Any object satisfying the pipeline's protocols works — no base class, no
+registration ceremony beyond two lines:
+
+```python
+# stt:    transcribe(audio, sampling_rate=16000) -> str
+# tts:    stream(text) -> Iterable[(audio, sample_rate)]
+from kaltsit.stt import ENGINES as STT_ENGINES
+from kaltsit.config import STT_ENGINES as STT_ENGINE_NAMES
+from kaltsit.config import TTS_ENGINES as TTS_ENGINE_NAMES
+from kaltsit.tts import ENGINES as TTS_ENGINES
+
+STT_ENGINES["my_stt"] = MyStt          # + "my_stt" in STT_ENGINE_NAMES
+TTS_ENGINES["my_tts"] = MyTts          # + "my_tts" in TTS_ENGINE_NAMES
+```
+
+`build_stt` / `build_tts` then construct the selected one from `config.stt` /
+`config.tts`; nothing in `pipeline.py`, `cli.py` or the brain ever learns which
+engine you picked. `kaltsit.tts.stream` gives you sentence splitting and the
+cancellable producer thread for free.
 
 ## Requirements
 
