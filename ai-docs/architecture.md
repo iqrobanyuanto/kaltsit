@@ -78,7 +78,7 @@ the `api/` transports are import-light):
 
 | `BRAIN_CLIENT` | Adapter (`brain/`) | Transport (`api/`) | Auth |
 |---|---|---|---|
-| `gemma` (default) | `gemma.py` | `api/gemma/client.py` → aiohttp POST | optional `GEMMA_API_KEY` |
+| `gemma` (default) | `gemma.py` | `api/gemma/client.py` → urllib POST | optional `GEMMA_API_KEY` |
 | `claude` | `claude.py` | `api/claude/client.py` → anthropic SDK | `CLAUDE_API_KEY` (required) |
 | `openrouter` | `openrouter.py` | `api/openrouter/client.py` → openrouter SDK | `OPEN_ROUTER_API_KEY` |
 
@@ -101,16 +101,16 @@ api/claude/client.py  ClaudeClient.complete(messages, system=, model=, max_token
   response parsing, SDK exception → `ProviderError` translation.
 - `brain/` owns: persona/`split_system`, message roles, memory, provider choice.
 - `api.types.Completion` is the only object that crosses the boundary — no SDK
-  types leak upward, so `brain/` never imports `anthropic`, `openrouter`, or
-  `aiohttp`.
+  types leak upward, so `brain/` never imports `anthropic` or `openrouter`.
 - Each api client accepts an injected ``client`` (Claude/OpenRouter) so tests can
-  pass a fake SDK; `build_payload`/`build_headers`/`parse_response` on the Gemma
-  client are testable without aiohttp.
+  pass a fake SDK; the Gemma client's `build_payload`/`build_headers`/
+  `parse_response` need no HTTP at all, and `complete()` is tested against a
+  throwaway localhost server.
 - Consequence: `brain/<provider>.py` is ~20 lines and adding a provider means one
   `api/` transport + one thin adapter + one registry row.
 
-Sync/async: only Gemma is genuinely async (`acomplete`); `complete()` bridges it
-through the shared loop, so all brains expose the same sync `generate(messages)`.
+Every transport is sync — Gemma posts with stdlib `urllib`, Claude/OpenRouter use
+their blocking SDKs — so all brains expose the same `generate(messages)`.
 
 
 ## Concurrency
@@ -119,8 +119,6 @@ through the shared loop, so all brains expose the same sync `generate(messages)`
 - One daemon **TTS producer thread** per `tts.stream()` call, feeding a
   `Queue(maxsize=1)`. The consumer sets a cancel event in `finally`, so aborting
   playback (exception, Ctrl-C) terminates the producer instead of leaking it.
-- `async_runner.run()` keeps **one** event loop for the process; no
-  `asyncio.run` per turn.
 - No parallelism between STT/LLM/playback. TTS synthesis overlaps playback only.
 
 ## Speech follows the same split
@@ -153,8 +151,8 @@ bad path fails instantly instead of after a multi-GB download.
 
 ## Dependency layers
 
-Core install (16 packages) has no ML stack: `aiohttp`, `numpy`, `sounddevice`,
-`soundfile`. That covers `kaltsit --text` (remote brain) and mic/speaker plumbing.
+Core install has no ML stack: `numpy`, `sounddevice`, `soundfile` (plus the LLM
+SDKs). That covers `kaltsit --text` (remote brain) and mic/speaker plumbing.
 
 | Extra | Contents | Needed for |
 |---|---|---|
@@ -166,7 +164,7 @@ Core install (16 packages) has no ML stack: `aiohttp`, `numpy`, `sounddevice`,
 Combine explicitly (`--extra local --extra claude`); there is no `all` aggregate
 because a self-referential extra makes pip resolve an unpublished package name.
 
-Gemma needs no extra (`aiohttp` is core). All optional imports go through
+Gemma needs no extra (stdlib HTTP). All optional imports go through
 All optional imports are plain `import` statements placed inside the constructor
 or method that needs them, so a missing package raises a standard
 `ModuleNotFoundError` only when that provider is actually constructed (never at
@@ -175,7 +173,7 @@ import time).
 `uv sync` resolves all extras into `uv.lock` but installs only the requested ones;
 `uv sync --extra local --extra claude` is the full voice setup.
 
-Import rules: core deps (`numpy`, `aiohttp`, `soundfile`, `sounddevice`) are
+Import rules: core deps (`numpy`, `soundfile`, `sounddevice`) are
 ordinary module-level imports. Optional extras (`torch`, `transformers`,
 `qwen_tts`, `anthropic`, `openrouter`) are imported with plain `import` inside
 the constructor/method that uses them.

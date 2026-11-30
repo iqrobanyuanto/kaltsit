@@ -5,13 +5,13 @@
 These modules must import with the standard library alone:
 
 ```
-config.py  errors.py  pipeline.py  device.py?  async_runner.py
+config.py  errors.py  pipeline.py  device.py?
 audio/vad.py  tts/stream.py
 brain/{base,persona,memory,agent,providers}.py
 ```
 
 `device.py` imports torch lazily, so it is safe. If you add a top-level
-`import torch`/`transformers`/`qwen_tts`/`aiohttp`/`anthropic`/`sounddevice` to
+`import torch`/`transformers`/`qwen_tts`/`anthropic`/`sounddevice` to
 any of those, `make test` breaks on a clean machine and the test seam dies.
 Import heavy deps inside `__init__` or the function that needs them.
 
@@ -112,7 +112,7 @@ thread (tests).
 ## 13. Tests run in the uv venv
 
 `make test` prefers `.venv/bin/python`, so the unit suite sees the core deps
-(numpy/aiohttp/soundfile/sounddevice) but not the `local` extra. If you delete
+(numpy/soundfile/sounddevice) but not the `local` extra. If you delete
 `.venv`, running the suite with a bare system interpreter will fail on
 `test_api_*` imports — use `uv sync` first. Nothing in the suite needs torch,
 models, network, or API keys.
@@ -135,7 +135,7 @@ models, network, or API keys.
   `KaltsitError` subclass.
 - Adapters (`brain/<provider>.py`, `stt/whisper.py`, `tts/qwen.py`) own message or
   manifest shaping and are ~20 lines: build args, call client, return plain data.
-- Never import `anthropic`/`openrouter`/`aiohttp`/`torch`/`qwen_tts` in an adapter;
+- Never import `anthropic`/`openrouter`/`torch`/`qwen_tts` in an adapter;
   never import `persona`/`memory`/`split_sentences`/`voice` in `api/`.
 - API clients take injectable collaborators (`client=`, `pipeline=`, `model=`,
   `normalize=`) precisely so unit tests can exercise forwarding and parsing with
@@ -146,8 +146,8 @@ models, network, or API keys.
 
 ## 18. Optional dependencies and extras
 
-Core install has **no** torch/transformers/ML stack by design: only `aiohttp`,
-`numpy`, `sounddevice`, `soundfile`. So `kaltsit --text` works everywhere; the
+Core install has **no** torch/transformers/ML stack by design: only `numpy`,
+`sounddevice`, `soundfile`. So `kaltsit --text` works everywhere; the
 voice loop needs `--extra local`.
 
 - `local` (torch, transformers, accelerate, qwen-tts) → Whisper + Qwen3-TTS
@@ -160,7 +160,7 @@ Rules:
 - Never `import torch`/`transformers`/`qwen_tts`/`anthropic`/`openrouter` at
   module scope. Import them inside the `__init__` or method that needs them; a
   missing package then raises `ModuleNotFoundError` only when used.
-- Core deps (`numpy`, `aiohttp`, `soundfile`, `sounddevice`) are normal top-level
+- Core deps (`numpy`, `soundfile`, `sounddevice`) are normal top-level
   imports.
 - Tests must keep passing with only the core installed; if you add a test that
   needs `local`, it belongs behind `KALTSIT_SLOW` or an injected fake.

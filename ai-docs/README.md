@@ -26,7 +26,6 @@ src/kaltsit/
 ├── config.py         the ONLY os.environ reader
 ├── errors.py         KaltsitError hierarchy
 ├── device.py         lazy torch device detection
-├── async_runner.py   one persistent event loop
 ├── audio/            vad.py (pure), capture.py, playback.py
 ├── stt/whisper.py    model loaded once
 ├── tts/stream.py     pure splitting + cancellable pipeline
@@ -50,7 +49,7 @@ Consequence: `make test` (153 unit tests) runs with the core install only — no
 torch, no models, no network, no API keys. If you add a heavy or provider import
 at module scope in one of those files, you break that and the seam rots.
 
-**Rule of thumb:** core deps (`numpy`, `aiohttp`, `soundfile`, `sounddevice`) are
+**Rule of thumb:** core deps (`numpy`, `soundfile`, `sounddevice`) are
 normal top-level imports. Optional extras (`torch`, `transformers`, `qwen_tts`,
 `anthropic`, `openrouter`) are imported with plain `import` inside the constructor
 that needs them.
@@ -77,9 +76,9 @@ Verified in the authoring environment:
 - `python3 -m unittest discover -s tests -t .` — 148 passed, 1 skipped
 - same suite on CPython **3.12.15** inside the uv-managed `.venv` — 148 passed
 - `python3 -m kaltsit --help/--version/--text` — clean behaviour, clean errors
-- `pyproject.toml` parses; entry point correct; `uv lock` resolves 136 packages for 3.12
+- `pyproject.toml` parses; entry point correct; `uv lock` resolves 134 packages for 3.12
 
 **Not verified** (needs a GPU, model weights, and `pip install -e ".[dev]"`):
-Whisper loading/transcription, Qwen3-TTS loading/cloning, aiohttp Gemma request,
+Whisper loading/transcription, Qwen3-TTS loading/cloning, live Gemma request,
 anthropic/OpenRouter calls, sounddevice capture/playback, PyInstaller build.
 Treat those paths as "written but unrun" until someone executes them.

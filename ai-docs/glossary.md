@@ -107,6 +107,4 @@ cannot change results.
 **TTS producer thread** — daemon thread per `tts.stream()` call, cancelled in the
 consumer's `finally`.
 
-**Shared loop** — `async_runner.run()`; one event loop per process.
-
 **Turn** — one iteration of `Pipeline.run_once()`.

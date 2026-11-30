@@ -44,10 +44,9 @@ src/kaltsit/
 ├── config.py       THE only os.environ reader; SETTINGS = all defaults + env names
 ├── errors.py       KaltsitError hierarchy: ConfigError, ProviderError, ...
 ├── device.py       lazy torch device detection
-├── async_runner.py one persistent event loop (no asyncio.run per turn)
 ├── api/            TRANSPORT ONLY: one call per client, plain data out
 │   ├── types.py    Completion (text, model, finish_reason)
-│   ├── gemma/      GemmaClient         (aiohttp /v1/chat/completions)
+│   ├── gemma/      GemmaClient         (urllib /v1/chat/completions)
 │   ├── claude/     ClaudeClient        (anthropic messages.create)
 │   ├── openrouter/ OpenRouterClient    (openrouter chat.send)
 │   ├── whisper/    WhisperClient       (transformers pipeline, one transcribe)
@@ -97,12 +96,12 @@ history, message roles, manifests or sentence streaming belongs above it.
   no torch. Combine extras explicitly (there is no `all`). Import optional
   packages with plain imports **inside** the constructor or method that uses
   them (never at module scope); a missing SDK raises `ModuleNotFoundError` when
-  that provider is constructed. Core deps (`numpy`, `aiohttp`, `soundfile`,
+  that provider is constructed. Core deps (`numpy`, `soundfile`,
   `sounddevice`) are ordinary top-level imports.
 - **Pure core stays pure**: `audio/vad.py`, `tts/stream.py`, `brain/memory.py`,
   `brain/agent.py`, `pipeline.py`, `config.py` must stay importable and testable
   with the standard library alone. Heavy deps (torch, transformers, qwen_tts,
-  aiohttp, anthropic, sounddevice) are imported inside functions/constructors or
+  anthropic, sounddevice) are imported inside functions/constructors or
   by the modules that genuinely own them.
 - **`tests/unit/` must never need a model, mic, network, or API key.** If a
   change breaks that, add a fake instead of downgrading the test.

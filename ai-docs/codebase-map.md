@@ -4,9 +4,9 @@
 
 | File | Notes |
 |---|---|
-| `pyproject.toml` | valid TOML; src-layout; `kaltsit = "kaltsit.cli:main"`; `requires-python>=3.12`; `.python-version` pins 3.12; core deps only (aiohttp/numpy/sounddevice/soundfile); extras `local`/`claude`/`openrouter`/`dev`; ruff+pyright+pytest config |
+| `pyproject.toml` | valid TOML; src-layout; `kaltsit = "kaltsit.cli:main"`; `requires-python>=3.12`; `.python-version` pins 3.12; core deps (numpy/sounddevice/soundfile + anthropic/openrouter SDKs); extras `local`/`dev`; ruff+pyright+pytest config |
 | `.python-version` | `3.12` — the interpreter uv uses for this repo |
-| `uv.lock` | locked resolution (141 packages) for 3.12; commit it |
+| `uv.lock` | locked resolution (134 packages) for 3.12; commit it |
 | `config.toml` | **generated** from `SETTINGS`; all non-secret settings with `# env: KEY` annotations; committed, editable |
 | `.env.example` | **generated**; every env var; committed; `.env` is ignored |
 | `makefile` | `run`, `run-stag`, `text`, `once`, `build`, `test`, `lint`, `typecheck`, `config`, `clean` |
@@ -63,10 +63,6 @@ Secrets (`CLAUDE_API_KEY`, `OPEN_ROUTER_API_KEY`, `GEMMA_API_KEY`) are env-only.
 ### `device.py`
 `detect_device(preferred="")` (lazy torch import), `is_cuda(device)`.
 
-### `async_runner.py`
-`run(coro)` on a lazily created, process-wide event loop; refuses to run inside
-an already-running loop; closes the loop via `atexit`.
-
 ## `src/kaltsit/audio/`
 
 `__init__.py` deliberately imports nothing (keeps `vad` importable without numpy).
@@ -112,7 +108,7 @@ config/persona knowledge. Empty `__init__.py` at the package level (so importing
 | `types.py` | `Completion(text, model=None, finish_reason=None)` — the only type crossing into `brain/` |
 | `claude/client.py` | `ClaudeClient(api_key, *, timeout=60, max_retries=2, client=None)`; `complete(messages, *, system, model, max_tokens)`. Joins text blocks, raises on no-text-block, wraps SDK errors in `ProviderError`. SDK imported in `__init__`; `client` injectable for tests |
 | `openrouter/client.py` | `OpenRouterClient(api_key, *, client=None)`; `complete(messages, *, model)`. Validates choices/message, wraps errors |
-| `gemma/client.py` | `GemmaClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)` (static), `async acomplete(messages)`, `complete(messages)` sync bridge. aiohttp imported inside `acomplete` |
+| `gemma/client.py` | `GemmaClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)` (static), `complete(messages)` — one stdlib `urllib` POST (`HTTPError` → `ProviderError` with status + body; any other failure names `GEMMA_BASE_URL`) |
 | `whisper/client.py` | `WhisperClient(model_id, *, device="", pipeline=None, torch_module=None)`; `transcribe(array_or_path, sampling_rate=16000) -> str`. Loads model/pipeline once; payload `{"raw", "sampling_rate"}`; empty array → `""`; missing file/model error → `TranscriptionError`. `pipeline`/`torch_module` injectable for tests |
 | `qwen_tts/client.py` | `QwenTTSClient(model_id, *, device="", dtype="bfloat16", model=None, torch_module=None, normalize=None)`; `create_prompt(audio_paths, texts, *, x_vector_only_mode)`; `generate(text, *, language, prompt) -> (audio, sr)`; module-level `to_audio()` normalizes list/ndarray/torch.Tensor. Model/dtype errors → `SynthesisError`/`ConfigError` |
 

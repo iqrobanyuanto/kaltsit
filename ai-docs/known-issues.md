@@ -13,7 +13,7 @@
 | TTS producer thread leaked on abort | cancel event + `thread.join(timeout)` in `finally`; regression test |
 | unbounded `chat_history` in system prompt | `ConversationMemory` bounded by turns *and* chars; history sent as real turns |
 | `ClaudeClient` could return `None` | no text block → `ProviderError`; `None`/empty reply rejected by the agent |
-| `asyncio.run` per turn | one persistent loop (`async_runner`) |
+| `asyncio.run` per turn | no event loop: every transport is sync |
 | async fn wrapping sync SDKs | brain interface is sync; only Gemma is async internally |
 | empty recording fed to the pipeline | `run_once` guards empty and `min_speech_duration` |
 | idle wait counted against the speech cap | separate `idle_timeout` vs `max_speech_duration` |

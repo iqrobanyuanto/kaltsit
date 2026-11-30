@@ -15,9 +15,8 @@ license = {text = "MIT"}
 authors = [{name = "xeloreon"}]
 
 # Core: enough for `--text` with the default gemma provider, plus mic/speaker
-# plumbing. No torch, no model weights, no provider SDKs beyond aiohttp.
+# plumbing. No torch, no model weights, no HTTP client beyond the stdlib.
 dependencies = [
-    "aiohttp>=3.9",
     "numpy>=1.24",
     "sounddevice>=0.4.6",
     "soundfile>=0.12",
