@@ -207,29 +207,9 @@ class Config:
             for setting in SETTINGS
         }
 
-        provider = str(resolved[("brain", "provider")]).strip().lower() or "gemma"
-        if provider not in BRAIN_PROVIDERS:
-            raise ConfigError(
-                f"BRAIN_CLIENT / brain.provider must be one of {list(BRAIN_PROVIDERS)}, "
-                f"got {provider!r}"
-            )
-        resolved[("brain", "provider")] = provider
-
-        stt_engine = str(resolved[("stt", "engine")]).strip().lower() or "whisper"
-        if stt_engine not in STT_ENGINES:
-            raise ConfigError(
-                f"STT_ENGINE / stt.engine must be one of {list(STT_ENGINES)}, "
-                f"got {stt_engine!r}"
-            )
-        resolved[("stt", "engine")] = stt_engine
-
-        tts_engine = str(resolved[("tts", "engine")]).strip().lower() or "qwen"
-        if tts_engine not in TTS_ENGINES:
-            raise ConfigError(
-                f"TTS_ENGINE / tts.engine must be one of {list(TTS_ENGINES)}, "
-                f"got {tts_engine!r}"
-            )
-        resolved[("tts", "engine")] = tts_engine
+        _choice(resolved, "brain", "provider", BRAIN_PROVIDERS, "BRAIN_CLIENT")
+        _choice(resolved, "stt", "engine", STT_ENGINES, "STT_ENGINE")
+        _choice(resolved, "tts", "engine", TTS_ENGINES, "TTS_ENGINE")
 
         return cls(
             audio=AudioConfig(**_section(resolved, "audio")),
@@ -240,6 +220,20 @@ class Config:
             log_level=str(resolved[("general", "log_level")]),
             data_dir=resolved[("general", "data_dir")],
         )
+
+
+def _choice(
+    resolved: dict[tuple[str, str], Any],
+    section: str,
+    key: str,
+    allowed: tuple[str, ...],
+    env: str,
+) -> None:
+    """Normalize a selector in place; reject names no registry knows about."""
+    value = str(resolved[(section, key)]).strip().lower() or allowed[0]
+    if value not in allowed:
+        raise ConfigError(f"{env} / {section}.{key} must be one of {list(allowed)}, got {value!r}")
+    resolved[(section, key)] = value
 
 
 def _section(resolved: dict[tuple[str, str], Any], section: str) -> dict[str, Any]:
