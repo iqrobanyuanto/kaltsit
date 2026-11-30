@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 from kaltsit.config import (
-    BRAIN_PROVIDERS,
+    BRAIN_ENGINES,
     CONFIG_PATH_ENV,
     DATA_SECTIONS,
     PROJECT_ROOT,
@@ -37,7 +37,9 @@ def make(env, **kwargs):
 class TestDefaults(unittest.TestCase):
     def test_defaults(self):
         config = default_config()
-        self.assertEqual(config.brain.provider, "gemma")
+        self.assertEqual(config.brain.engine, "gemma")
+        self.assertEqual(config.brain.model, "")
+        self.assertEqual(config.brain.api_key, "")
         self.assertEqual(config.audio.sample_rate, 16000)
         self.assertEqual(config.audio.channels, 1)
         self.assertEqual(config.memory.max_turns, 8)
@@ -56,12 +58,13 @@ class TestDefaults(unittest.TestCase):
         self.assertEqual(make({"SAMPLE_RATE": "   "}).audio.sample_rate, 16000)
 
     def test_empty_secret_is_allowed(self):
-        self.assertEqual(make({"CLAUDE_API_KEY": ""}).brain.claude_api_key, "")
+        self.assertEqual(make({"BRAIN_API_KEY": ""}).brain.api_key, "")
 
 
 class TestOverrides(unittest.TestCase):
-    def test_provider_is_normalized(self):
-        self.assertEqual(make({"BRAIN_CLIENT": " CLAUDE "}).brain.provider, "claude")
+    def test_engine_is_normalized(self):
+        self.assertEqual(make({"BRAIN_ENGINE": " CLAUDE "}).brain.engine, "claude")
+        self.assertEqual(make({"BRAIN_CLIENT": "claude"}).brain.engine, "claude")  # legacy alias
 
     def test_audio_tunables(self):
         config = make(
@@ -84,16 +87,15 @@ class TestOverrides(unittest.TestCase):
         self.assertEqual(make({"DATA_DIR": "/tmp/x"}).data_dir, Path("/tmp/x"))
 
     def test_openrouter_key_aliases(self):
-        self.assertEqual(make({"OPEN_ROUTER_API_KEY": "k1"}).brain.openrouter_api_key, "k1")
-        self.assertEqual(make({"OPENROUTER_API_KEY": "k2"}).brain.openrouter_api_key, "k2")
+        self.assertEqual(make({"BRAIN_API_KEY": "k1"}).brain.api_key, "k1")
 
     def test_primary_env_wins_over_alias(self):
-        config = make({"OPEN_ROUTER_API_KEY": "primary", "OPENROUTER_API_KEY": "alias"})
-        self.assertEqual(config.brain.openrouter_api_key, "primary")
+        config = make({"BRAIN_ENGINE": "gemma", "BRAIN_CLIENT": "claude"})
+        self.assertEqual(config.brain.engine, "gemma")
 
 
 class TestValidation(unittest.TestCase):
-    def test_unknown_provider_rejected(self):
+    def test_unknown_engine_rejected(self):
         with self.assertRaises(ConfigError) as ctx:
             make({"BRAIN_CLIENT": "gpt5"})
         self.assertIn("gpt5", str(ctx.exception))
@@ -124,15 +126,15 @@ class TestDotenv(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / ".env"
             path.write_text(
-                '# comment\nBRAIN_CLIENT=claude\nCLAUDE_API_KEY="secret"\n'
-                "OPENROUTER_MODEL='x/y'\n\nBROKEN_LINE\n",
+                '# comment\nBRAIN_ENGINE=claude\nBRAIN_API_KEY="secret"\n'
+                "BRAIN_MODEL='x/y'\n\nBROKEN_LINE\n",
                 encoding="utf-8",
             )
             env: dict[str, str] = {}
             load_dotenv(path, env)
-        self.assertEqual(env["BRAIN_CLIENT"], "claude")
-        self.assertEqual(env["CLAUDE_API_KEY"], "secret")
-        self.assertEqual(env["OPENROUTER_MODEL"], "x/y")
+        self.assertEqual(env["BRAIN_ENGINE"], "claude")
+        self.assertEqual(env["BRAIN_API_KEY"], "secret")
+        self.assertEqual(env["BRAIN_MODEL"], "x/y")
         self.assertNotIn("BROKEN_LINE", env)
 
     def test_does_not_override_existing(self):
@@ -213,12 +215,12 @@ class TestTomlFile(unittest.TestCase):
 
     def test_secret_in_file_rejected(self):
         with self.assertRaises(ConfigError) as ctx:
-            self.load('[brain]\nclaude_api_key = "sk-secret"\n')
-        self.assertIn("CLAUDE_API_KEY", str(ctx.exception))
+            self.load('[brain]\napi_key = "sk-secret"\n')
+        self.assertIn("BRAIN_API_KEY", str(ctx.exception))
 
     def test_empty_secret_in_file_is_allowed(self):
-        config = self.load('[brain]\nclaude_api_key = ""\n')
-        self.assertEqual(config.brain.claude_api_key, "")
+        config = self.load('[brain]\napi_key = ""\n')
+        self.assertEqual(config.brain.api_key, "")
 
     def test_config_path_env_var(self):
         self.path.write_text("[audio]\nsample_rate = 8000\n", encoding="utf-8")
@@ -285,8 +287,8 @@ class TestRegistry(unittest.TestCase):
                 self.assertIn(setting.section, {"brain", "stt", "tts"})
                 self.assertTrue(setting.env.endswith("_API_KEY"))
 
-    def test_data_sections_match_brain_providers(self):
-        self.assertEqual(tuple(BRAIN_PROVIDERS), ("gemma", "claude", "openrouter"))
+    def test_data_sections_match_brain_engines(self):
+        self.assertEqual(tuple(BRAIN_ENGINES), ("gemma", "claude", "openrouter", "opencode"))
         self.assertIn("brain", DATA_SECTIONS)
 
 
@@ -317,11 +319,11 @@ class TestGeneratedFiles(unittest.TestCase):
             self.assertIn(f"{setting.env}=", rendered)
 
     def test_describe_masks_secrets(self):
-        config = make({"CLAUDE_API_KEY": "sk-real", "BRAIN_CLIENT": "claude"})
+        config = make({"BRAIN_API_KEY": "sk-real", "BRAIN_ENGINE": "claude"})
         described = describe(config)
         self.assertNotIn("sk-real", described)
-        self.assertIn('claude_api_key = "***"', described)
-        self.assertIn('provider = "claude"', described)
+        self.assertIn('api_key = "***"', described)
+        self.assertIn('engine = "claude"', described)
 
 
 if __name__ == "__main__":

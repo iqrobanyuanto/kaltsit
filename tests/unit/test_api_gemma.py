@@ -42,7 +42,7 @@ class TestGemmaClient(unittest.TestCase):
         self.assertEqual(payload["model"], "gemma-4b")
 
     def test_parse_response(self):
-        completion = GemmaClient.parse_response(
+        completion = GemmaClient("https://x").parse_response(
             {
                 "model": "gemma-4b",
                 "choices": [{"message": {"content": "  hello  "}, "finish_reason": "stop"}],
@@ -54,15 +54,15 @@ class TestGemmaClient(unittest.TestCase):
 
     def test_parse_no_choices_raises(self):
         with self.assertRaises(ProviderError):
-            GemmaClient.parse_response({"choices": []})
+            GemmaClient("https://x").parse_response({"choices": []})
 
     def test_parse_empty_content_raises(self):
         with self.assertRaises(ProviderError):
-            GemmaClient.parse_response({"choices": [{"message": {"content": "   "}}]})
+            GemmaClient("https://x").parse_response({"choices": [{"message": {"content": "   "}}]})
 
     def test_parse_missing_message_raises(self):
         with self.assertRaises(ProviderError):
-            GemmaClient.parse_response({"choices": [{}]})
+            GemmaClient("https://x").parse_response({"choices": [{}]})
 
 
 class TestGemmaRoundTrip(unittest.TestCase):

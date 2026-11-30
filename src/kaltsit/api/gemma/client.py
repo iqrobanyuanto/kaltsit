@@ -1,75 +1,10 @@
-"""A single ``/v1/chat/completions`` POST, with no knowledge of prompts or memory."""
+"""Gemma on the shared OpenAI-compatible transport."""
 
 from __future__ import annotations
 
-import json
-import urllib.error
-import urllib.request
-from collections.abc import Sequence
-from typing import Any
-
-from kaltsit.api.types import Completion, Message
-from kaltsit.errors import ConfigError, ProviderError
+from kaltsit.api.chat_completions import ChatCompletionsClient
 
 
-class GemmaClient:
-    def __init__(
-        self,
-        base_url: str,
-        *,
-        api_key: str = "",
-        model: str = "",
-        timeout: float = 60.0,
-    ) -> None:
-        if not base_url:
-            raise ConfigError("GemmaClient requires a base_url (GEMMA_BASE_URL)")
-        self.url = f"{base_url.rstrip('/')}/v1/chat/completions"
-        self.api_key = api_key
-        self.model = model
-        self.timeout = timeout
-
-    def build_headers(self) -> dict[str, str]:
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-        return headers
-
-    def build_payload(self, messages: Sequence[Message]) -> dict[str, Any]:
-        payload: dict[str, Any] = {"messages": list(messages)}
-        if self.model:
-            payload["model"] = self.model
-        return payload
-
-    @staticmethod
-    def parse_response(data: dict[str, Any]) -> Completion:
-        choices = data.get("choices") or []
-        if not choices:
-            raise ProviderError(f"gemma returned no choices: {str(data)[:300]}")
-        choice = choices[0]
-        text = ((choice.get("message") or {}).get("content") or "").strip()
-        if not text:
-            raise ProviderError("gemma returned an empty message")
-        return Completion(
-            text=text,
-            model=data.get("model"),
-            finish_reason=choice.get("finish_reason"),
-        )
-
-    def complete(self, messages: Sequence[Message]) -> Completion:
-        """POST one request and normalize the response."""
-        body = json.dumps(self.build_payload(messages)).encode("utf-8")
-        request = urllib.request.Request(
-            self.url, data=body, headers=self.build_headers(), method="POST"
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                data = json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", "replace")[:500]
-            raise ProviderError(f"gemma API error {exc.code}: {detail}") from exc
-        except Exception as exc:
-            raise ProviderError(
-                f"gemma request to {self.url} failed: {exc} "
-                "(the default endpoint is a temporary ngrok tunnel; set GEMMA_BASE_URL)"
-            ) from exc
-        return self.parse_response(data)
+class GemmaClient(ChatCompletionsClient):
+    label = "gemma"
+    hint = "the default endpoint is a temporary ngrok tunnel; set BRAIN_BASE_URL"

@@ -36,9 +36,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.toml"
 CONFIG_PATH_ENV = "KALTSIT_CONFIG"
 
-BRAIN_PROVIDERS = ("gemma", "claude", "openrouter")
-#: Speech engines are not bundled: register your own adapter in
-#: ``kaltsit.stt.ENGINES`` / ``kaltsit.tts.ENGINES`` and add its name here.
+BRAIN_ENGINES = ("gemma", "claude", "openrouter", "opencode")
+#: Speech engines live in ``kaltsit.stt.ENGINES`` / ``kaltsit.tts.ENGINES`` and
+#: must be listed here too.
 STT_ENGINES = ("elevenlabs",)
 TTS_ENGINES = ("elevenlabs",)
 
@@ -87,31 +87,13 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("memory", "max_turns", "MEMORY_MAX_TURNS", 8, "int"),
     Setting("memory", "max_chars", "MEMORY_MAX_CHARS", 6000, "int"),
     # -- brain -------------------------------------------------------------
-    Setting("brain", "provider", "BRAIN_CLIENT", "gemma", "str"),
-    Setting("brain", "request_timeout", "REQUEST_TIMEOUT", 60.0, "float"),
-    Setting("brain", "claude_model", "CLAUDE_MODEL", "claude-haiku-4-5-20251001", "str"),
-    Setting("brain", "claude_max_tokens", "CLAUDE_MAX_TOKENS", 1024, "int"),
-    Setting("brain", "openrouter_model", "OPENROUTER_MODEL", "poolside/laguna-xs-2.1:free", "str"),
-    Setting(
-        "brain",
-        "gemma_base_url",
-        "GEMMA_BASE_URL",
-        "https://panda-fit-forcibly.ngrok-free.app",
-        "str",
-    ),
-    Setting("brain", "gemma_model", "GEMMA_MODEL", "", "str"),
+    Setting("brain", "engine", "BRAIN_ENGINE", "gemma", "str", aliases=("BRAIN_CLIENT",)),
+    Setting("brain", "model", "BRAIN_MODEL", "", "str"),
+    Setting("brain", "base_url", "BRAIN_BASE_URL", "", "str"),
+    Setting("brain", "max_tokens", "BRAIN_MAX_TOKENS", 1024, "int"),
+    Setting("brain", "timeout", "BRAIN_TIMEOUT", 60.0, "float"),
     # -- secrets (env only) ------------------------------------------------
-    Setting("brain", "claude_api_key", "CLAUDE_API_KEY", "", "str", secret=True),
-    Setting(
-        "brain",
-        "openrouter_api_key",
-        "OPEN_ROUTER_API_KEY",
-        "",
-        "str",
-        aliases=("OPENROUTER_API_KEY",),
-        secret=True,
-    ),
-    Setting("brain", "gemma_api_key", "GEMMA_API_KEY", "", "str", secret=True),
+    Setting("brain", "api_key", "BRAIN_API_KEY", "", "str", secret=True),
     # -- general -----------------------------------------------------------
     Setting("general", "log_level", "LOG_LEVEL", "INFO", "str"),
     Setting("general", "data_dir", "DATA_DIR", PROJECT_ROOT / "data", "path"),
@@ -175,16 +157,18 @@ class MemoryConfig:
 
 @dataclass(frozen=True)
 class BrainConfig:
-    provider: str
-    request_timeout: float
-    claude_model: str
-    claude_max_tokens: int
-    openrouter_model: str
-    gemma_base_url: str
-    gemma_model: str
-    claude_api_key: str = ""
-    openrouter_api_key: str = ""
-    gemma_api_key: str = ""
+    engine: str
+    model: str = ""
+    base_url: str = ""
+    max_tokens: int = 1024
+    timeout: float = 60.0
+    api_key: str = ""
+
+    def require_api_key(self, engine: str) -> str:
+        """Credential for API-based engines; names the env var when missing."""
+        if not self.api_key:
+            raise ConfigError(f"BRAIN_API_KEY is required when BRAIN_ENGINE={engine}")
+        return self.api_key
 
 
 @dataclass(frozen=True)
@@ -220,7 +204,7 @@ class Config:
             for setting in SETTINGS
         }
 
-        _choice(resolved, "brain", "provider", BRAIN_PROVIDERS, "BRAIN_CLIENT")
+        _choice(resolved, "brain", "engine", BRAIN_ENGINES, "BRAIN_ENGINE")
         # No bundled engines means nothing to validate until one is registered.
         if STT_ENGINES:
             _choice(resolved, "stt", "engine", STT_ENGINES, "STT_ENGINE")

@@ -1,0 +1,88 @@
+"""OpenCode transport: URL shape, auth, one real POST against a local server."""
+
+from __future__ import annotations
+
+import json
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from kaltsit.api.opencode import OpenCodeClient
+from kaltsit.errors import ConfigError, ProviderError
+
+
+class TestUrl(unittest.TestCase):
+    def test_zen_base_with_v1_is_not_doubled(self):
+        client = OpenCodeClient("https://opencode.ai/zen/v1")
+        self.assertEqual(client.url, "https://opencode.ai/zen/v1/chat/completions")
+
+    def test_go_base_with_v1(self):
+        client = OpenCodeClient("https://opencode.ai/zen/go/v1/")
+        self.assertEqual(client.url, "https://opencode.ai/zen/go/v1/chat/completions")
+
+    def test_bare_host_gets_v1(self):
+        client = OpenCodeClient("https://example.test")
+        self.assertEqual(client.url, "https://example.test/v1/chat/completions")
+
+    def test_missing_base_url_rejected(self):
+        with self.assertRaises(ConfigError):
+            OpenCodeClient("")
+
+    def test_headers_and_payload(self):
+        client = OpenCodeClient("https://x", api_key="k", model="deepseek-v4-flash")
+        self.assertEqual(client.build_headers()["Authorization"], "Bearer k")
+        self.assertEqual(
+            client.build_payload([{"role": "user", "content": "hi"}]),
+            {"messages": [{"role": "user", "content": "hi"}], "model": "deepseek-v4-flash"},
+        )
+
+    def test_parse_errors_name_opencode(self):
+        client = OpenCodeClient("https://x")
+        with self.assertRaises(ProviderError) as ctx:
+            client.parse_response({"choices": []})
+        self.assertIn("opencode", str(ctx.exception))
+        with self.assertRaises(ProviderError):
+            client.parse_response({"choices": [{"message": {"content": "  "}}]})
+
+
+class TestRoundTrip(unittest.TestCase):
+    def test_complete_posts_and_parses(self):
+        seen: dict = {}
+        reply = json.dumps({"model": "m", "choices": [{"message": {"content": " hi "}}]}).encode()
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                length = int(self.headers["Content-Length"])
+                seen["path"] = self.path
+                seen["auth"] = self.headers.get("Authorization")
+                seen["body"] = json.loads(self.rfile.read(length))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(reply)))
+                self.end_headers()
+                self.wfile.write(reply)
+
+            def log_message(self, format, *args):  # noqa: A002 - base signature
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        client = OpenCodeClient(
+            f"http://127.0.0.1:{server.server_port}/v1", api_key="sk-test", model="m"
+        )
+        completion = client.complete([{"role": "user", "content": "hello"}])
+
+        self.assertEqual(completion.text, "hi")
+        self.assertEqual(seen["path"], "/v1/chat/completions")
+        self.assertEqual(seen["auth"], "Bearer sk-test")
+        self.assertEqual(
+            seen["body"],
+            {"messages": [{"role": "user", "content": "hello"}], "model": "m"},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

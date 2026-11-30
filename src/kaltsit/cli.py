@@ -10,7 +10,7 @@ from dataclasses import replace
 
 from kaltsit import __version__
 from kaltsit.brain.providers import build_agent
-from kaltsit.config import BRAIN_PROVIDERS, Config, describe
+from kaltsit.config import BRAIN_ENGINES, Config, describe
 from kaltsit.errors import KaltsitError
 
 log = logging.getLogger("kaltsit")
@@ -21,7 +21,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="kaltsit",
         description="Voice AI agent with a Kaltsit persona.",
     )
-    parser.add_argument("--provider", choices=BRAIN_PROVIDERS, help="override BRAIN_CLIENT")
+    parser.add_argument("--engine", choices=BRAIN_ENGINES, help="override BRAIN_ENGINE")
     parser.add_argument("--config", metavar="PATH", help="config file (default: ./config.toml)")
     parser.add_argument(
         "--text",
@@ -78,8 +78,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     configure_logging(args.verbose, config.log_level)
-    if args.provider:
-        config = replace(config, brain=replace(config.brain, provider=args.provider))
+    if args.engine:
+        config = replace(config, brain=replace(config.brain, engine=args.engine))
 
     if args.text:
         try:

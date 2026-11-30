@@ -82,18 +82,19 @@ make config               # regenerate config.toml + .env.example
 kaltsit --print-config    # what is actually in effect (secrets masked)
 ```
 
-Secrets (`CLAUDE_API_KEY`, `OPEN_ROUTER_API_KEY`, `GEMMA_API_KEY`) are env-only
-and are never accepted from `config.toml`. Only the selected provider's
-credentials are required.
+Secrets (`BRAIN_API_KEY`, `STT_API_KEY`, `TTS_API_KEY`) are env-only and are
+never accepted from `config.toml`. Only the selected engine's credential is
+required.
 
 The most-touched keys:
 
 | Key | Default | Notes |
 |---|---|---|
-| `brain.provider` | `gemma` | env `BRAIN_CLIENT`; `gemma` \| `claude` \| `openrouter` |
-| `brain.gemma_base_url` | ngrok tunnel | env `GEMMA_BASE_URL`; temporary host, replace it |
-| `brain.claude_model` | `claude-haiku-4-5-20251001` | env `CLAUDE_MODEL` |
-| `brain.openrouter_model` | `poolside/laguna-xs-2.1:free` | env `OPENROUTER_MODEL` |
+| `brain.engine` | `gemma` | env `BRAIN_ENGINE` (alias `BRAIN_CLIENT`); `gemma` \| `claude` \| `openrouter` \| `opencode` |
+| `brain.model` | empty | env `BRAIN_MODEL`; blank means the engine's own default |
+| `brain.base_url` | empty | env `BRAIN_BASE_URL`; blank uses the engine's default (gemma ngrok tunnel, OpenCode Zen) |
+| `brain.max_tokens` / `brain.timeout` | `1024` / `60.0` | env `BRAIN_MAX_TOKENS`, `BRAIN_TIMEOUT` |
+| `brain.api_key` | env only | `BRAIN_API_KEY`; secret |
 | `stt.engine` / `tts.engine` | `elevenlabs` | env `STT_ENGINE`, `TTS_ENGINE`; picks the registered adapter |
 | `stt.model` | `scribe_v1` | env `STT_MODEL`; the transcription model |
 | `tts.pipelined` | `true` | env `TTS_PIPELINED`; overlap synth with playback |

@@ -51,7 +51,7 @@ non-empty secret key in the file is a hard error.
 ## 4. Only the selected provider is built
 
 `build_brain` imports the provider module lazily and constructs one client. So
-`BRAIN_CLIENT=gemma` needs no Anthropic/OpenRouter keys. If you add a provider,
+`BRAIN_ENGINE=gemma` needs no Anthropic/OpenRouter keys. If you add an engine,
 add one row to `_PROVIDERS`; an assert keeps it equal to
 `config.BRAIN_PROVIDERS`.
 

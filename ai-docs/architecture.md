@@ -76,14 +76,19 @@ KaltsitAgent            owns memory + validation
 `brain/providers.py` maps name → class in one module (no dynamic imports, since
 the `api/` transports are import-light):
 
-| `BRAIN_CLIENT` | Adapter (`brain/`) | Transport (`api/`) | Auth |
+| `BRAIN_ENGINE` | Adapter (`brain/`) | Transport (`api/`) | Auth |
 |---|---|---|---|
-| `gemma` (default) | `gemma.py` | `api/gemma/client.py` → urllib POST | optional `GEMMA_API_KEY` |
-| `claude` | `claude.py` | `api/claude/client.py` → anthropic SDK | `CLAUDE_API_KEY` (required) |
-| `openrouter` | `openrouter.py` | `api/openrouter/client.py` → openrouter SDK | `OPEN_ROUTER_API_KEY` |
+| `gemma` (default) | `gemma.py` | `api/gemma/client.py` → urllib POST | optional `BRAIN_API_KEY` |
+| `claude` | `claude.py` | `api/claude/client.py` → anthropic SDK | `BRAIN_API_KEY` (required) |
+| `openrouter` | `openrouter.py` | `api/openrouter/client.py` → openrouter SDK | `BRAIN_API_KEY` (required) |
+| `opencode` | `opencode.py` | `api/opencode/client.py` → urllib POST (Zen/Go, `/v1/chat/completions`) | `BRAIN_API_KEY` (required) |
 
-Registry and `config.BRAIN_PROVIDERS` are asserted equal at import time.
-Only the selected provider is constructed, so its credentials are the only ones
+Every engine reads the same `BrainConfig` fields (`api_key`, `model`, `base_url`,
+`max_tokens`, `timeout`); empty `model`/`base_url` mean the engine's own defaults
+(`DEFAULT_MODELS`, `DEFAULT_BASE_URLS` in `brain/providers.py`).
+
+Registry and `config.BRAIN_ENGINES` are asserted equal at import time.
+Only the selected engine is constructed, so its credentials are the only ones
 required.
 
 ### Two layers, strictly

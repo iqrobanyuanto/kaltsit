@@ -45,7 +45,7 @@ are empty registries; an engine is any object with `transcribe(audio) -> str` or
 
 **Brain** — the LLM behind `brain/base.py::Brain`.
 
-**`BRAIN_CLIENT`** — `gemma` | `claude` | `openrouter`.
+**`BRAIN_ENGINE`** — `gemma` | `claude` | `openrouter` | `opencode` (alias `BRAIN_CLIENT`).
 
 **Agent** — `brain/agent.py::KaltsitAgent`: brain + memory + validation. The
 pipeline's only entry point to the LLM.

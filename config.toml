@@ -36,14 +36,12 @@ max_turns = 8  # env: MEMORY_MAX_TURNS
 max_chars = 6000  # env: MEMORY_MAX_CHARS
 
 [brain]
-provider = "gemma"  # env: BRAIN_CLIENT
-request_timeout = 60.0  # env: REQUEST_TIMEOUT
-claude_model = "claude-haiku-4-5-20251001"  # env: CLAUDE_MODEL
-claude_max_tokens = 1024  # env: CLAUDE_MAX_TOKENS
-openrouter_model = "poolside/laguna-xs-2.1:free"  # env: OPENROUTER_MODEL
-gemma_base_url = "https://panda-fit-forcibly.ngrok-free.app"  # env: GEMMA_BASE_URL
-gemma_model = ""  # env: GEMMA_MODEL
-# env only: CLAUDE_API_KEY, OPEN_ROUTER_API_KEY, GEMMA_API_KEY
+engine = "gemma"  # env: BRAIN_ENGINE
+model = ""  # env: BRAIN_MODEL
+base_url = ""  # env: BRAIN_BASE_URL
+max_tokens = 1024  # env: BRAIN_MAX_TOKENS
+timeout = 60.0  # env: BRAIN_TIMEOUT
+# env only: BRAIN_API_KEY
 
 [general]
 log_level = "INFO"  # env: LOG_LEVEL

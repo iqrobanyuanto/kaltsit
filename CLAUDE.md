@@ -47,7 +47,9 @@ src/kaltsit/
 ├── errors.py       KaltsitError hierarchy: ConfigError, ProviderError, ...
 ├── api/            TRANSPORT ONLY: one call per client, plain data out
 │   ├── types.py    Completion (text, model, finish_reason)
+│   ├── chat_completions/ shared OpenAI-compatible client (label/hint)
 │   ├── gemma/      GemmaClient         (urllib /v1/chat/completions)
+│   ├── opencode/   OpenCodeClient      (Zen/Go, same transport)
 │   ├── claude/     ClaudeClient        (anthropic messages.create)
 │   └── openrouter/ OpenRouterClient    (openrouter chat.send)
 ├── audio/
@@ -65,7 +67,7 @@ src/kaltsit/
     ├── memory.py   ConversationMemory: bounded turns + chars
     ├── agent.py    KaltsitAgent = brain + memory + response validation
     ├── gemma.py / claude.py / openrouter.py   thin adapters over api/*
-    ├── providers.py  GemmaBrain / ClaudeBrain / OpenRouterBrain + registry
+    ├── providers.py  Gemma/Claude/OpenRouter/OpenCode brains + registry
     └── (no per-provider files: each adapter is ~15 lines)
 ```
 
@@ -109,8 +111,8 @@ history, message roles, manifests or sentence streaming belongs above it.
   by the modules that genuinely own them.
 - **`tests/unit/` must never need a model, mic, network, or API key.** If a
   change breaks that, add a fake instead of downgrading the test.
-- **One provider = one class + one row** in `brain/providers.py`, plus its
-  transport under `api/<name>/`. Keep `PROVIDERS` and `config.BRAIN_PROVIDERS`
+- **One engine = one class + one row** in `brain/providers.py`, plus its
+  transport under `api/<name>/`. Keep `ENGINES` and `config.BRAIN_ENGINES`
   in sync (there is an assert for it). Adapters are ~15 lines: shape messages,
   call the client, return `.text`.
 - **Transport vs semantics**: network/SDK/model code goes in `api/<name>/`, one
@@ -131,7 +133,7 @@ history, message roles, manifests or sentence streaming belongs above it.
 - Python 3.12 (`.python-version`); do not rely on the system interpreter. Use
   `uv run ...` or the `.venv` created by `uv sync`.
 - The default Gemma endpoint is a temporary ngrok tunnel; override
-  `GEMMA_BASE_URL`.
+  `BRAIN_BASE_URL`.
 - No barge-in: playback blocks the loop.
 - No streaming from the LLM into TTS (each reply is fully generated first).
 - Memory is per-process only; nothing persists across restarts.

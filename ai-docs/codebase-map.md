@@ -26,7 +26,7 @@ Calls `cli.main()`. This is the PyInstaller entry point.
 ### `cli.py`
 `build_parser()`, `configure_logging(verbose, level)`,
 `_install_sigterm_handler()`, `main(argv) -> int`.
-- `--provider`, `--text`, `--once`, `--strict`, `-v/--verbose`, `--version`.
+- `--engine`, `--text`, `--once`, `--strict`, `-v/--verbose`, `--version`.
 - `--text` builds only the brain (no mic/TTS) → fast provider check.
 - Heavy imports (`Microphone`, `Speaker`, your engine modules) happen inside the
   voice branch only.
@@ -40,7 +40,7 @@ Calls `cli.main()`. This is the PyInstaller entry point.
 - Constants: none; the short-utterance threshold is `config.audio.min_speech_duration`.
 
 ### `config.py`
-`PROJECT_ROOT`, `DEFAULT_CONFIG_PATH`, `CONFIG_PATH_ENV`, `BRAIN_PROVIDERS`,
+`PROJECT_ROOT`, `DEFAULT_CONFIG_PATH`, `CONFIG_PATH_ENV`, `BRAIN_ENGINES`,
 `Setting`, `SETTINGS` (the reference table), `KINDS`, `DATA_SECTIONS`, `SECTIONS`.
 - `Config` + `AudioConfig`/`SttConfig`/`TtsConfig`/`MemoryConfig`/`BrainConfig`
   (no field defaults — `SETTINGS` is the single source).
@@ -53,7 +53,7 @@ Calls `cli.main()`. This is the PyInstaller entry point.
 - `python -m kaltsit.config --write` regenerates the reference files.
 
 Precedence: process env > `.env` > `config.toml` > `SETTINGS` defaults.
-Secrets (`CLAUDE_API_KEY`, `OPEN_ROUTER_API_KEY`, `GEMMA_API_KEY`) are env-only.
+Secrets (`BRAIN_API_KEY`, `STT_API_KEY`, `TTS_API_KEY`) are env-only.
 
 ### `errors.py`
 `KaltsitError`, `ConfigError`, `ProviderError`, `AudioError`,
@@ -111,7 +111,9 @@ config/persona knowledge. Empty `__init__.py` at the package level (so importing
 | `openrouter/client.py` | `OpenRouterClient(api_key, *, client=None)`; `complete(messages, *, model)`. Validates choices/message, wraps errors |
 | `elevenlabs/stt.py` | `ElevenLabsSttClient(api_key, *, model="scribe_v1", timeout=60, client=None)`; `transcribe(array, sampling_rate) -> str` (empty array → `""`); module-level `to_wav_bytes(audio, sample_rate)` writes 16-bit mono WAV via soundfile; uploads `("audio.wav", bytes)` to `speech_to_text.convert(model_id=…)`; failures → `TranscriptionError` with status/body |
 | `elevenlabs/client.py` | `ElevenLabsClient(api_key, *, output_format="pcm_24000", timeout=60, client=None)`; `synthesize(text, *, voice_id, model_id) -> (float32 array, sample_rate)`; module-level `to_audio(bytes)` and `sample_rate(fmt)`. SDK imported lazily, injectable for tests; failures → `SynthesisError` (status + body when the SDK reports one) |
-| `gemma/client.py` | `GemmaClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)` (static), `complete(messages)` — one stdlib `urllib` POST (`HTTPError` → `ProviderError` with status + body; any other failure names `GEMMA_BASE_URL`) |
+| `chat_completions/client.py` | `ChatCompletionsClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)`, `complete(messages)` — one stdlib `urllib` POST; accepts a base with or without `/v1`; `label`/`hint` class attrs shape the error text |
+| `opencode/client.py` | `OpenCodeClient` = the shared transport with `label="opencode"` (Zen `https://opencode.ai/zen/v1`, Go `https://opencode.ai/zen/go/v1`) |
+| `gemma/client.py` | `GemmaClient` = the shared transport with `label="gemma"` and the ngrok hint; `build_headers()`, `build_payload(messages)`, `parse_response(data)` (static), `complete(messages)` — one stdlib `urllib` POST (`HTTPError` → `ProviderError` with status + body; any other failure names `BRAIN_BASE_URL`) |
 
 Conventions: SDK/HTTP imports are inside `__init__`/methods; auth is explicit;
 every failure surfaces as `ProviderError`; no logging of secrets.
@@ -127,7 +129,7 @@ build arguments → call client → return `completion.text`.
 | `persona.py` | `PERSONA`, `MEMORY_INSTRUCTION`, `build_system_prompt()` |
 | `memory.py` | `ConversationMemory(max_turns, max_chars)`; `add`, `messages`, `reset`, `char_count`, `__len__` |
 | `agent.py` | `KaltsitAgent(brain, memory=None, system_prompt=None)`; `respond(text)`, `reset()`, `use_memory`; rejects empty input/reply |
-| `providers.py` | `GemmaBrain`, `ClaudeBrain`, `OpenRouterBrain`, `PROVIDERS` registry, `build_brain(config, provider=None)`, `build_agent(config, provider=None)`. One module because each adapter is ~15 lines; asserts registry == `BRAIN_PROVIDERS` |
+| `providers.py` | `GemmaBrain`, `ClaudeBrain`, `OpenRouterBrain`, `OpenCodeBrain`, `ENGINES` registry, `DEFAULT_MODELS`/`DEFAULT_BASE_URLS`, `build_brain(config, engine=None)`, `build_agent(config, engine=None)`. Each adapter is ~15 lines; asserts registry == `BRAIN_ENGINES` |
 
 ## `tests/`
 
