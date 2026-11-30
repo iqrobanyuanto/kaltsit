@@ -85,14 +85,17 @@ included in the returned audio. Both caps were conflated in 0.1.x.
 
 ## `src/kaltsit/stt/`
 
-`__init__.py` empty. `whisper.py`: `WhisperSTT(SttConfig)` — a 3-method adapter
+`__init__.py`: `ENGINES = {"whisper": WhisperSTT}` (asserted against `STT_ENGINES`
+in config) and `build_stt(config, engine=None) -> Any`, which turns an unknown
+name into `ConfigError` before any model loads. `whisper.py`: `WhisperSTT(SttConfig)` — a 3-method adapter
 that constructs `WhisperClient(config.model_id, device=config.device)` and
 delegates `transcribe(audio, sampling_rate)`. No model, device, dtype, payload or
 error logic lives here.
 
 ## `src/kaltsit/tts/`
 
-`__init__.py` empty.
+`__init__.py`: `ENGINES = {"qwen": QwenTTS}` (asserted against `TTS_ENGINES`) and
+`build_tts(config, engine=None) -> Any`.
 
 | Module | Symbols |
 |---|---|

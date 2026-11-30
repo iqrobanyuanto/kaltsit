@@ -37,6 +37,8 @@ DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.toml"
 CONFIG_PATH_ENV = "KALTSIT_CONFIG"
 
 BRAIN_PROVIDERS = ("gemma", "claude", "openrouter")
+STT_ENGINES = ("whisper",)
+TTS_ENGINES = ("qwen",)
 
 KINDS = ("str", "int", "float", "bool", "path")
 _TRUE = {"1", "true", "yes", "on"}
@@ -69,9 +71,11 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("audio", "warmup_duration", "WARMUP_DURATION", 2.0, "float"),
     Setting("audio", "min_speech_duration", "MIN_SPEECH_DURATION", 0.2, "float"),
     # -- stt ---------------------------------------------------------------
+    Setting("stt", "engine", "STT_ENGINE", "whisper", "str"),
     Setting("stt", "model_id", "STT_MODEL", "openai/whisper-large-v3-turbo", "str"),
     Setting("stt", "device", "STT_DEVICE", "", "str"),
     # -- tts ---------------------------------------------------------------
+    Setting("tts", "engine", "TTS_ENGINE", "qwen", "str"),
     Setting("tts", "model_id", "TTS_MODEL", "Qwen/Qwen3-TTS-12Hz-0.6B-Base", "str"),
     Setting("tts", "device", "TTS_DEVICE", "", "str"),
     Setting("tts", "dtype", "TTS_DTYPE", "bfloat16", "str"),
@@ -134,12 +138,14 @@ class AudioConfig:
 
 @dataclass(frozen=True)
 class SttConfig:
+    engine: str
     model_id: str
     device: str
 
 
 @dataclass(frozen=True)
 class TtsConfig:
+    engine: str
     model_id: str
     device: str
     dtype: str
@@ -208,6 +214,22 @@ class Config:
                 f"got {provider!r}"
             )
         resolved[("brain", "provider")] = provider
+
+        stt_engine = str(resolved[("stt", "engine")]).strip().lower() or "whisper"
+        if stt_engine not in STT_ENGINES:
+            raise ConfigError(
+                f"STT_ENGINE / stt.engine must be one of {list(STT_ENGINES)}, "
+                f"got {stt_engine!r}"
+            )
+        resolved[("stt", "engine")] = stt_engine
+
+        tts_engine = str(resolved[("tts", "engine")]).strip().lower() or "qwen"
+        if tts_engine not in TTS_ENGINES:
+            raise ConfigError(
+                f"TTS_ENGINE / tts.engine must be one of {list(TTS_ENGINES)}, "
+                f"got {tts_engine!r}"
+            )
+        resolved[("tts", "engine")] = tts_engine
 
         return cls(
             audio=AudioConfig(**_section(resolved, "audio")),

@@ -41,7 +41,9 @@ class TestDefaults(unittest.TestCase):
         self.assertEqual(config.audio.sample_rate, 16000)
         self.assertEqual(config.audio.channels, 1)
         self.assertEqual(config.memory.max_turns, 8)
+        self.assertEqual(config.stt.engine, "whisper")
         self.assertEqual(config.stt.model_id, "openai/whisper-large-v3-turbo")
+        self.assertEqual(config.tts.engine, "qwen")
         self.assertIn("Qwen3-TTS", config.tts.model_id)
         self.assertEqual(config.log_level, "INFO")
 
@@ -55,6 +57,11 @@ class TestDefaults(unittest.TestCase):
 class TestOverrides(unittest.TestCase):
     def test_provider_is_normalized(self):
         self.assertEqual(make({"BRAIN_CLIENT": " CLAUDE "}).brain.provider, "claude")
+
+    def test_engines_are_normalized(self):
+        config = make({"STT_ENGINE": " WHISPER ", "TTS_ENGINE": "Qwen"})
+        self.assertEqual(config.stt.engine, "whisper")
+        self.assertEqual(config.tts.engine, "qwen")
 
     def test_audio_tunables(self):
         config = make(
@@ -95,6 +102,14 @@ class TestValidation(unittest.TestCase):
         with self.assertRaises(ConfigError) as ctx:
             make({"BRAIN_CLIENT": "gpt5"})
         self.assertIn("gpt5", str(ctx.exception))
+
+    def test_unknown_engines_rejected(self):
+        with self.assertRaises(ConfigError) as ctx:
+            make({"STT_ENGINE": "vosk"})
+        self.assertIn("vosk", str(ctx.exception))
+        with self.assertRaises(ConfigError) as ctx:
+            make({"TTS_ENGINE": "piper"})
+        self.assertIn("piper", str(ctx.exception))
 
     def test_bad_int_rejected(self):
         with self.assertRaises(ConfigError) as ctx:

@@ -95,15 +95,15 @@ def main(argv: list[str] | None = None) -> int:
     from kaltsit.audio.capture import Microphone
     from kaltsit.audio.playback import Speaker
     from kaltsit.pipeline import Pipeline
-    from kaltsit.stt.whisper import WhisperSTT
-    from kaltsit.tts.qwen import QwenTTS
+    from kaltsit.stt import build_stt
+    from kaltsit.tts import build_tts
 
     try:
         pipeline = Pipeline(
             mic=Microphone(config.audio),
-            stt=WhisperSTT(config.stt),
+            stt=build_stt(config),
             agent=build_agent(config),
-            tts=QwenTTS(config.tts),
+            tts=build_tts(config),
             speaker=Speaker(),
             config=config,
             strict=args.strict,

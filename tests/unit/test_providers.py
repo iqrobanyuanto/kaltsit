@@ -7,8 +7,12 @@ import unittest
 from unittest import mock
 
 from kaltsit.brain.providers import PROVIDERS, build_agent, build_brain
-from kaltsit.config import BRAIN_PROVIDERS, Config
+from kaltsit.config import BRAIN_PROVIDERS, STT_ENGINES, TTS_ENGINES, Config
 from kaltsit.errors import ConfigError
+from kaltsit.stt import ENGINES as STT_ENGINE_MAP
+from kaltsit.stt import build_stt
+from kaltsit.tts import ENGINES as TTS_ENGINE_MAP
+from kaltsit.tts import build_tts
 
 
 class TestProviders(unittest.TestCase):
@@ -65,6 +69,21 @@ class TestProviders(unittest.TestCase):
         self.assertEqual(agent.memory.max_turns, 3)
         self.assertEqual(agent.memory.max_chars, 500)
         self.assertEqual(agent.brain.name, "gemma")
+
+
+class TestEngines(unittest.TestCase):
+    def test_registries_match_config(self):
+        self.assertEqual(tuple(STT_ENGINE_MAP), STT_ENGINES)
+        self.assertEqual(tuple(TTS_ENGINE_MAP), TTS_ENGINES)
+
+    def test_unknown_engine_raises_before_construction(self):
+        config = Config.from_env({}, load_env_file=False, load_config_file=False)
+        with self.assertRaises(ConfigError) as ctx:
+            build_stt(config, "vosk")
+        self.assertIn("vosk", str(ctx.exception))
+        with self.assertRaises(ConfigError) as ctx:
+            build_tts(config, "piper")
+        self.assertIn("piper", str(ctx.exception))
 
 
 if __name__ == "__main__":

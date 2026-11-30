@@ -92,6 +92,7 @@ The most-touched keys:
 | `brain.gemma_base_url` | ngrok tunnel | env `GEMMA_BASE_URL`; temporary host, replace it |
 | `brain.claude_model` | `claude-haiku-4-5-20251001` | env `CLAUDE_MODEL` |
 | `brain.openrouter_model` | `poolside/laguna-xs-2.1:free` | env `OPENROUTER_MODEL` |
+| `stt.engine` / `tts.engine` | `whisper` / `qwen` | env `STT_ENGINE`, `TTS_ENGINE`; picks the adapter |
 | `stt.model_id` / `stt.device` | whisper-large-v3-turbo / auto | env `STT_MODEL`, `STT_DEVICE` |
 | `tts.model_id` / `tts.dtype` | Qwen3-TTS 0.6B / bfloat16 | env `TTS_MODEL`, `TTS_DTYPE` |
 | `tts.voice_manifest` | `assets/voice/kaltsit/manifest.json` | env `VOICE_MANIFEST` |
@@ -130,7 +131,8 @@ src/kaltsit/
 ```
 
 Adding an LLM provider = one `api/` transport + one class and one registry row in
-`brain/providers.py`. Nothing else changes.
+`brain/providers.py`. Nothing else changes. Speech engines work the same way: one
+adapter class + one row in `kaltsit.stt.ENGINES` or `kaltsit.tts.ENGINES`.
 
 ## Requirements
 
