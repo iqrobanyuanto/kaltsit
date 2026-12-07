@@ -68,6 +68,25 @@ raise `ConfigError("no stt engine registered: ...")` before anything heavy loads
 so a missing adapter fails at startup with a pointer to both places to register
 it. Do not add an `if engine == ...` branch; register a factory instead.
 
+## 6b. OpenCode Go needs two headers
+
+A generic urllib `User-Agent` gets a Cloudflare **403 / error code 1010**, and a
+missing `x-opencode-session` gets **400 MissingSessionID** — Go refuses to route
+without it. The transport sets both (`ChatCompletionsClient` UA, `OpenCodeClient`
+session id). Same key works for `/inference` and `/inference/go`.
+
+## 6c. Audio device pinning
+
+`AUDIO_INPUT_DEVICE` / `AUDIO_OUTPUT_DEVICE` take an ALSA `hw:` name or a PortAudio
+index; empty means the system default. Two hardware facts on Linux:
+
+- Raw `hw:` devices only accept their native rate (48 kHz/44.1 kHz) — a 16 kHz
+  InputStream fails with `PaErrorCode -9997`. The code opens at the device's rate
+  and resamples, so this is handled, not a config concern.
+- `sd.play(device=<PulseAudio plugin name>)` deadlocks, so Pulse source/sink
+  names (`alsa_output.*`, `alsa_input.*`) are rejected with `ConfigError`. Use the
+  `hw:` name or leave the key empty.
+
 ## 7. Device selection
 
 `detect_device(preferred)` → `preferred` → `cuda:0` if `torch.cuda.is_available()`

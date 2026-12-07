@@ -12,8 +12,13 @@ import urllib.request
 from collections.abc import Sequence
 from typing import Any
 
+from kaltsit import __version__
 from kaltsit.api.types import Completion, Message
 from kaltsit.errors import ConfigError, ProviderError
+
+#: Gateways sit behind Cloudflare, which 403s (error code 1010) on a generic
+#: urllib User-Agent, so every request identifies this client.
+USER_AGENT = f"kaltsit-ai-agent/{__version__}"
 
 
 class ChatCompletionsClient:
@@ -39,7 +44,7 @@ class ChatCompletionsClient:
         self.timeout = timeout
 
     def build_headers(self) -> dict[str, str]:
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         return headers

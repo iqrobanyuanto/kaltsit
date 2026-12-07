@@ -81,7 +81,7 @@ the `api/` transports are import-light):
 | `gemma` (default) | `gemma.py` | `api/gemma/client.py` → urllib POST | optional `BRAIN_API_KEY` |
 | `claude` | `claude.py` | `api/claude/client.py` → anthropic SDK | `BRAIN_API_KEY` (required) |
 | `openrouter` | `openrouter.py` | `api/openrouter/client.py` → openrouter SDK | `BRAIN_API_KEY` (required) |
-| `opencode` | `opencode.py` | `api/opencode/client.py` → urllib POST (Zen/Go, `/v1/chat/completions`) | `BRAIN_API_KEY` (required) |
+| `opencode` | `opencode.py` | `api/opencode/client.py` → urllib POST (`/inference` or `/inference/go` + `/v1/chat/completions`; sends UA + `x-opencode-session`) | `BRAIN_API_KEY` (required) |
 
 Every engine reads the same `BrainConfig` fields (`api_key`, `model`, `base_url`,
 `max_tokens`, `timeout`); empty `model`/`base_url` mean the engine's own defaults

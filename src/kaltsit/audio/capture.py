@@ -7,6 +7,7 @@ import logging
 import numpy as np
 import sounddevice as sd
 
+from kaltsit.audio.devices import describe_device, device_rate, resample, resolve_device
 from kaltsit.audio.vad import SpeechSegmenter, VadConfig
 from kaltsit.config import AudioConfig
 from kaltsit.errors import AudioError
@@ -17,7 +18,14 @@ log = logging.getLogger(__name__)
 class Microphone:
     def __init__(self, config: AudioConfig) -> None:
         self.config = config
-        self._chunk_size = max(1, int(config.chunk_duration * config.sample_rate))
+        self.device = resolve_device(config.input_device)
+        # A pinned device usually only runs at its native rate (raw ALSA rejects
+        # 16 kHz), so capture there and resample down for VAD/STT.
+        self._rate = device_rate(self.device) or config.sample_rate
+        self._chunk_size = max(1, int(config.chunk_duration * self._rate))
+        log.info("input device: %s", describe_device("input", self.device))
+        if self._rate != config.sample_rate:
+            log.info("resampling input %d Hz -> %d Hz", self._rate, config.sample_rate)
 
     def record(self) -> np.ndarray:
         """Block until one utterance is captured; return 16 kHz mono float32.
@@ -40,9 +48,10 @@ class Microphone:
         log.info("Listening...")
         try:
             with sd.InputStream(
-                samplerate=cfg.sample_rate,
+                samplerate=self._rate,
                 channels=cfg.channels,
                 dtype="float32",
+                device=self.device,
             ) as stream:
                 for _ in range(warmup_chunks):
                     stream.read(self._chunk_size)
@@ -51,7 +60,9 @@ class Microphone:
                     chunk, overflowed = stream.read(self._chunk_size)
                     if overflowed:
                         log.debug("input overflow; samples were dropped")
-                    flat = chunk.astype(np.float32).reshape(-1)
+                    flat = resample(
+                        chunk.astype(np.float32).reshape(-1), self._rate, cfg.sample_rate
+                    )
                     if segmenter.feed(flat):
                         break
                     if segmenter.speech_detected:

@@ -37,7 +37,7 @@ DEFAULT_MODELS = {
 #: Used when ``BRAIN_BASE_URL`` is empty; only the self-hosted/gateway engines need one.
 DEFAULT_BASE_URLS = {
     "gemma": "https://panda-fit-forcibly.ngrok-free.app",
-    "opencode": "https://opencode.ai/go/v1",
+    "opencode": "https://opencode.ai/inference",  # Go: .../inference/go
 }
 
 

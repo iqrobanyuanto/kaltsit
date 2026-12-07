@@ -10,6 +10,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from kaltsit.api.chat_completions.client import USER_AGENT
 from kaltsit.api.gemma import GemmaClient
 from kaltsit.errors import ConfigError, ProviderError
 
@@ -26,7 +27,7 @@ class TestGemmaClient(unittest.TestCase):
     def test_headers_without_key(self):
         self.assertEqual(
             GemmaClient("https://x").build_headers(),
-            {"Content-Type": "application/json"},
+            {"Content-Type": "application/json", "User-Agent": USER_AGENT},
         )
 
     def test_headers_with_key(self):

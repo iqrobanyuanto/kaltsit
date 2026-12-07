@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
             stt=build_stt(config),
             agent=build_agent(config),
             tts=build_tts(config),
-            speaker=Speaker(),
+            speaker=Speaker(config.audio.output_device),
             config=config,
             strict=args.strict,
         )

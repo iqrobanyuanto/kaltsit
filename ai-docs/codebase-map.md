@@ -69,8 +69,9 @@ Secrets (`BRAIN_API_KEY`, `STT_API_KEY`, `TTS_API_KEY`) are env-only.
 | Module | Symbols |
 |---|---|
 | `vad.py` | `VadConfig` (required fields), `SpeechSegmenter` with `rms()` static, `feed(chunk) -> stop`, `chunks`, `speech_detected`, `stopped`, `last_level`, `duration`. Pure stdlib. |
-| `capture.py` | `Microphone(AudioConfig)`, `record() -> np.ndarray`. Applies warmup, feeds the segmenter, logs level at debug, raises `AudioError` on PortAudio failure. |
-| `playback.py` | `Speaker.play(audio, sample_rate)`; raises `AudioError`. |
+| `capture.py` | `Microphone(AudioConfig)`, `record() -> np.ndarray`. Resolves `AUDIO_INPUT_DEVICE`, opens the stream at *that device's* native rate and resamples chunks down to `sample_rate` (raw ALSA rejects 16 kHz), applies warmup, feeds the segmenter, raises `AudioError` on PortAudio failure. |
+| `playback.py` | `Speaker(output_device="")` — resolves the device, refuses PulseAudio plugin names (`ConfigError`, they deadlock `sd.play`), resamples the buffer to the device's native rate, then `play(audio, sample_rate)`; raises `AudioError`. |
+| `devices.py` | `resolve_device(value)`, `device_info`, `device_rate`, `resample(audio, src, dst)` (linear), `describe_device(kind, device=None, *, query=None, hostapis=None)` -> `name [api, index N, 48000 Hz, 2 ch]` (or `unavailable (...)` / `(system default)`). Pure stdlib; `sounddevice` imported lazily so it stays testable without PortAudio. |
 
 VAD semantics: `idle_timeout` bounds waiting for speech to *start*;
 `max_speech_duration` bounds recording *after* it starts. Trailing silence is
@@ -111,8 +112,8 @@ config/persona knowledge. Empty `__init__.py` at the package level (so importing
 | `openrouter/client.py` | `OpenRouterClient(api_key, *, client=None)`; `complete(messages, *, model)`. Validates choices/message, wraps errors |
 | `elevenlabs/stt.py` | `ElevenLabsSttClient(api_key, *, model="scribe_v1", timeout=60, client=None)`; `transcribe(array, sampling_rate) -> str` (empty array → `""`); module-level `to_wav_bytes(audio, sample_rate)` writes 16-bit mono WAV via soundfile; uploads `("audio.wav", bytes)` to `speech_to_text.convert(model_id=…)`; failures → `TranscriptionError` with status/body |
 | `elevenlabs/client.py` | `ElevenLabsClient(api_key, *, output_format="pcm_24000", timeout=60, client=None)`; `synthesize(text, *, voice_id, model_id) -> (float32 array, sample_rate)`; module-level `to_audio(bytes)` and `sample_rate(fmt)`. SDK imported lazily, injectable for tests; failures → `SynthesisError` (status + body when the SDK reports one) |
-| `chat_completions/client.py` | `ChatCompletionsClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)`, `complete(messages)` — one stdlib `urllib` POST; accepts a base with or without `/v1`; `label`/`hint` class attrs shape the error text |
-| `opencode/client.py` | `OpenCodeClient` = the shared transport with `label="opencode"` (Zen `https://opencode.ai/zen/v1`, Go `https://opencode.ai/zen/go/v1`) |
+| `chat_completions/client.py` | `ChatCompletionsClient(base_url, *, api_key="", model="", timeout=60)`; `build_headers()`, `build_payload(messages)`, `parse_response(data)`, `complete(messages)` — one stdlib `urllib` POST; accepts a base with or without `/v1`; `label`/`hint` class attrs shape the error text; always sends `User-Agent: kaltsit-ai-agent/<version>` (a generic urllib UA gets Cloudflare 1010 from gateways) |
+| `opencode/client.py` | `OpenCodeClient` = the shared transport with `label="opencode"`, base `https://opencode.ai/inference` (pay-as-you-go) or `.../inference/go` (Go), plus a per-instance `x-opencode-session` header — Go answers HTTP 400 `MissingSessionID` without it |
 | `gemma/client.py` | `GemmaClient` = the shared transport with `label="gemma"` and the ngrok hint; `build_headers()`, `build_payload(messages)`, `parse_response(data)` (static), `complete(messages)` — one stdlib `urllib` POST (`HTTPError` → `ProviderError` with status + body; any other failure names `BRAIN_BASE_URL`) |
 
 Conventions: SDK/HTTP imports are inside `__init__`/methods; auth is explicit;

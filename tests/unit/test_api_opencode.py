@@ -7,6 +7,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from kaltsit.api.chat_completions.client import USER_AGENT
 from kaltsit.api.opencode import OpenCodeClient
 from kaltsit.errors import ConfigError, ProviderError
 
@@ -30,7 +31,12 @@ class TestUrl(unittest.TestCase):
 
     def test_headers_and_payload(self):
         client = OpenCodeClient("https://x", api_key="k", model="deepseek-v4-flash")
-        self.assertEqual(client.build_headers()["Authorization"], "Bearer k")
+        headers = client.build_headers()
+        self.assertEqual(headers["Authorization"], "Bearer k")
+        self.assertEqual(headers["User-Agent"], USER_AGENT)
+        # Go rejects requests without this header (HTTP 400 MissingSessionID).
+        self.assertEqual(headers["x-opencode-session"], client.session_id)
+        self.assertEqual(len(client.session_id), 32)
         self.assertEqual(
             client.build_payload([{"role": "user", "content": "hi"}]),
             {"messages": [{"role": "user", "content": "hi"}], "model": "deepseek-v4-flash"},

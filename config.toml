@@ -17,6 +17,8 @@ idle_timeout = 30.0  # env: IDLE_TIMEOUT
 max_speech_duration = 30.0  # env: MAX_SPEECH_DURATION
 warmup_duration = 2.0  # env: WARMUP_DURATION
 min_speech_duration = 0.2  # env: MIN_SPEECH_DURATION
+input_device = ""  # env: AUDIO_INPUT_DEVICE
+output_device = ""  # env: AUDIO_OUTPUT_DEVICE
 
 [stt]
 engine = "elevenlabs"  # env: STT_ENGINE

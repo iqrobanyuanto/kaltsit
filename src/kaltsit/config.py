@@ -72,6 +72,8 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("audio", "max_speech_duration", "MAX_SPEECH_DURATION", 30.0, "float"),
     Setting("audio", "warmup_duration", "WARMUP_DURATION", 2.0, "float"),
     Setting("audio", "min_speech_duration", "MIN_SPEECH_DURATION", 0.2, "float"),
+    Setting("audio", "input_device", "AUDIO_INPUT_DEVICE", "", "str"),
+    Setting("audio", "output_device", "AUDIO_OUTPUT_DEVICE", "", "str"),
     # -- stt ---------------------------------------------------------------
     Setting("stt", "engine", "STT_ENGINE", "elevenlabs", "str"),
     Setting("stt", "model", "STT_MODEL", "scribe_v1", "str"),
@@ -118,6 +120,8 @@ class AudioConfig:
     max_speech_duration: float
     warmup_duration: float
     min_speech_duration: float
+    input_device: str = ""
+    output_device: str = ""
 
 
 @dataclass(frozen=True)

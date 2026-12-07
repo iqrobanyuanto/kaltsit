@@ -102,6 +102,7 @@ The most-touched keys:
 | `tts.model` | `eleven_multilingual_v2` | env `TTS_MODEL` |
 | `stt.api_key` / `tts.api_key` | env only | `STT_API_KEY`, `TTS_API_KEY`; engine-agnostic, never in `config.toml` |
 | `audio.silence_threshold` | `0.009` | env `SILENCE_THRESHOLD`, RMS gate |
+| `audio.input_device` / `audio.output_device` | empty | env `AUDIO_INPUT_DEVICE`, `AUDIO_OUTPUT_DEVICE`; ALSA `hw:` name or index, empty = system default |
 | `memory.max_turns` / `max_chars` | `8` / `6000` | env `MEMORY_MAX_TURNS`, `MEMORY_MAX_CHARS` |
 
 `KALTSIT_CONFIG` (or `--config PATH`) selects a different config file.
