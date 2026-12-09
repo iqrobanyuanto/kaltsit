@@ -13,21 +13,25 @@ per-vendor key.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from typing import Any
 
 from kaltsit.api.claude import ClaudeClient
 from kaltsit.api.gemma import GemmaClient
 from kaltsit.api.opencode import OpenCodeClient
 from kaltsit.api.openrouter import OpenRouterClient
+from kaltsit.api.types import Completion
 from kaltsit.brain.agent import KaltsitAgent
 from kaltsit.brain.base import Brain, Message, split_system
 from kaltsit.brain.knowledge import FactStore
 from kaltsit.brain.memory import ConversationMemory
+from kaltsit.brain.prompts import FALLBACK_SYSTEM
 from kaltsit.brain.store import TurnStore
+from kaltsit.brain.toolbox import Toolbox
 from kaltsit.brain.topics import TopicStore
 from kaltsit.config import BRAIN_ENGINES, BrainConfig, Config
 from kaltsit.errors import ConfigError
 
-_FALLBACK_SYSTEM = "You are a helpful assistant."
+_FALLBACK_SYSTEM = FALLBACK_SYSTEM
 
 #: Used when ``BRAIN_MODEL`` is empty, so one install can switch engines freely.
 DEFAULT_MODELS = {
@@ -56,7 +60,12 @@ class GemmaBrain:
         )
 
     def generate(self, messages: Sequence[Message]) -> str:
-        return self._client.complete(messages).text
+        return self.complete(messages).text
+
+    def complete(
+        self, messages: Sequence[Message], *, tools: Sequence[dict[str, Any]] | None = None
+    ) -> Completion:
+        return self._client.complete(messages, tools=tools)
 
 
 class ClaudeBrain:
@@ -80,6 +89,12 @@ class ClaudeBrain:
             max_tokens=self._max_tokens,
         ).text
 
+    def complete(
+        self, messages: Sequence[Message], *, tools: Sequence[dict[str, Any]] | None = None
+    ) -> Completion:
+        # The anthropic SDK path has no tool wiring yet: answer without tools.
+        return Completion(text=self.generate(messages))
+
 
 class OpenCodeBrain:
     """OpenCode Zen / Go: OpenAI-compatible, one key for both tiers."""
@@ -95,7 +110,12 @@ class OpenCodeBrain:
         )
 
     def generate(self, messages: Sequence[Message]) -> str:
-        return self._client.complete(messages).text
+        return self.complete(messages).text
+
+    def complete(
+        self, messages: Sequence[Message], *, tools: Sequence[dict[str, Any]] | None = None
+    ) -> Completion:
+        return self._client.complete(messages, tools=tools)
 
 
 class OpenRouterBrain:
@@ -107,6 +127,11 @@ class OpenRouterBrain:
 
     def generate(self, messages: Sequence[Message]) -> str:
         return self._client.complete(messages, model=self._model).text
+
+    def complete(
+        self, messages: Sequence[Message], *, tools: Sequence[dict[str, Any]] | None = None
+    ) -> Completion:
+        return Completion(text=self.generate(messages))
 
 
 ENGINES: dict[str, Callable[[BrainConfig], Brain]] = {
@@ -136,11 +161,15 @@ def build_agent(config: Config, engine: str | None = None) -> KaltsitAgent:
     for user, reply in store.tail(max_turns=config.memory.max_turns):
         memory.add(user, reply)
     memory_db = config.data_dir / "memory.db"
+    topics, facts = TopicStore(memory_db), FactStore(memory_db)
     return KaltsitAgent(
         build_brain(config, engine),
         memory,
         store=store,
-        topics=TopicStore(memory_db),
-        facts=FactStore(memory_db),
+        topics=topics,
+        facts=facts,
         compact_at_chars=config.memory.compact_at_chars,
+        toolbox=Toolbox(topics, facts),
+        tool_mode=config.brain.tools,
+        max_tool_calls=config.brain.tool_calls,
     )

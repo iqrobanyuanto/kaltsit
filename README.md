@@ -95,6 +95,8 @@ The most-touched keys:
 | `brain.model` | empty | env `BRAIN_MODEL`; blank means the engine's own default |
 | `brain.base_url` | empty | env `BRAIN_BASE_URL`; blank uses the engine's default (gemma ngrok tunnel, OpenCode Zen) |
 | `brain.max_tokens` / `brain.timeout` | `1024` / `60.0` | env `BRAIN_MAX_TOKENS`, `BRAIN_TIMEOUT` |
+| `brain.tools` | `auto` | env `BRAIN_TOOLS`; `off` \| `auto` \| `always` — may the model query/save memory; `off` falls back to code-side keyword injection |
+| `brain.tool_calls` | `3` | env `BRAIN_TOOL_CALLS`; hard cap on tool calls per turn |
 | `brain.api_key` | env only | `BRAIN_API_KEY`; secret |
 | `stt.engine` / `tts.engine` | `elevenlabs` | env `STT_ENGINE`, `TTS_ENGINE`; picks the registered adapter |
 | `stt.model` | `scribe_v1` | env `STT_MODEL`; the transcription model |

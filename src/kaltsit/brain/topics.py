@@ -50,6 +50,22 @@ class TopicStore:
         log.debug("topics match %r -> %d hit(s): %s", query, len(hits), [h["title"] for h in hits])
         return hits
 
+    def get(self, topic_id: int) -> dict[str, object] | None:
+        with sqlite3.connect(self.path) as db:
+            row = db.execute(
+                "SELECT rowid, title, summary FROM topics WHERE rowid = ?", (topic_id,)
+            ).fetchone()
+        return {"id": row[0], "title": row[1], "summary": row[2]} if row else None
+
+    def update(self, topic_id: int, title: str, summary: str) -> bool:
+        """Rewrite an existing topic; False when the id is unknown."""
+        with sqlite3.connect(self.path) as db:
+            cursor = db.execute(
+                "UPDATE topics SET title = ?, summary = ? WHERE rowid = ?",
+                (title, summary, topic_id),
+            )
+        return cursor.rowcount > 0
+
     def count(self) -> int:
         with sqlite3.connect(self.path) as db:
             return int(db.execute("SELECT count(*) FROM topics").fetchone()[0])

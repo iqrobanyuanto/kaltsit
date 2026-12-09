@@ -8,9 +8,9 @@ pipeline.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
-from kaltsit.api.types import Message
+from kaltsit.api.types import Completion, Message
 
 
 def split_system(messages: Sequence[Message]) -> tuple[str, list[Message]]:
@@ -34,4 +34,10 @@ class Brain(Protocol):
 
     def generate(self, messages: Sequence[Message]) -> str:
         """Return the assistant's reply for a full OpenAI-style message list."""
+        ...
+
+    def complete(
+        self, messages: Sequence[Message], *, tools: Sequence[dict[str, Any]] | None = None
+    ) -> Completion:
+        """Same call, but keep ``tool_calls`` for engines that support them."""
         ...

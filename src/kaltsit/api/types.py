@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TypedDict
+from dataclasses import dataclass, field
+from typing import Any
+
+#: One chat message in the canonical OpenAI shape. A plain dict because tool
+#: messages carry extra keys (``tool_call_id``, ``tool_calls``).
+Message = dict[str, Any]
 
 
-class Message(TypedDict):
-    """One chat message in the canonical OpenAI-style shape."""
+@dataclass(frozen=True)
+class ToolCall:
+    """One function the model wants executed, exactly as the API described it."""
 
-    role: str
-    content: str
+    id: str
+    name: str
+    arguments: str  # raw JSON string
 
 
 @dataclass(frozen=True)
@@ -20,3 +26,4 @@ class Completion:
     text: str
     model: str | None = None
     finish_reason: str | None = None
+    tool_calls: list[ToolCall] = field(default_factory=list)

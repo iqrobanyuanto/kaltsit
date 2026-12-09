@@ -72,6 +72,26 @@ class FactStore:
         log.debug("facts match %r -> %d hit(s): %s", query, len(hits), [h["subject"] for h in hits])
         return hits
 
+    def get(self, subject: str) -> dict[str, object] | None:
+        """The newest fact for one subject, or None when the subject is unknown."""
+        fact_id = self.head(subject)
+        if fact_id is None:
+            return None
+        with sqlite3.connect(self.path) as db:
+            row = db.execute(
+                "SELECT rowid, subject, content FROM facts WHERE rowid = ?", (fact_id,)
+            ).fetchone()
+        return {"id": row[0], "subject": row[1], "content": row[2]} if row else None
+
+    def history(self, subject: str) -> list[dict[str, object]]:
+        """Every value ever stored for one subject, newest first."""
+        with sqlite3.connect(self.path) as db:
+            rows = db.execute(
+                "SELECT rowid, subject, content FROM facts WHERE subject = ? ORDER BY rowid DESC",
+                (subject,),
+            ).fetchall()
+        return [{"id": row[0], "subject": row[1], "content": row[2]} for row in rows]
+
     def count(self) -> int:
         with sqlite3.connect(self.path) as db:
             return int(db.execute("SELECT count(*) FROM facts").fetchone()[0])

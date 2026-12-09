@@ -38,6 +38,8 @@ DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.toml"
 CONFIG_PATH_ENV = "KALTSIT_CONFIG"
 
 BRAIN_ENGINES = ("gemma", "claude", "openrouter", "opencode")
+#: How the model may use the memory tools: never, when it judges useful, or forced once.
+BRAIN_TOOL_MODES = ("off", "auto", "always")
 #: Speech engines live in ``kaltsit.stt.ENGINES`` / ``kaltsit.tts.ENGINES`` and
 #: must be listed here too.
 STT_ENGINES = ("elevenlabs",)
@@ -94,6 +96,8 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("brain", "model", "BRAIN_MODEL", "", "str"),
     Setting("brain", "base_url", "BRAIN_BASE_URL", "", "str"),
     Setting("brain", "max_tokens", "BRAIN_MAX_TOKENS", 1024, "int"),
+    Setting("brain", "tools", "BRAIN_TOOLS", "auto", "str"),
+    Setting("brain", "tool_calls", "BRAIN_TOOL_CALLS", 3, "int"),
     Setting("brain", "timeout", "BRAIN_TIMEOUT", 60.0, "float"),
     # -- secrets (env only) ------------------------------------------------
     Setting("brain", "api_key", "BRAIN_API_KEY", "", "str", secret=True),
@@ -166,6 +170,8 @@ class BrainConfig:
     model: str = ""
     base_url: str = ""
     max_tokens: int = 1024
+    tools: str = "auto"
+    tool_calls: int = 3
     timeout: float = 60.0
     api_key: str = ""
 
@@ -210,6 +216,7 @@ class Config:
         }
 
         _choice(resolved, "brain", "engine", BRAIN_ENGINES, "BRAIN_ENGINE")
+        _choice(resolved, "brain", "tools", BRAIN_TOOL_MODES, "BRAIN_TOOLS")
         # No bundled engines means nothing to validate until one is registered.
         if STT_ENGINES:
             _choice(resolved, "stt", "engine", STT_ENGINES, "STT_ENGINE")

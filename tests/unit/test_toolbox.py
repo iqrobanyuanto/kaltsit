@@ -1,0 +1,214 @@
+"""The memory tool surface and the agent's tool loop."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from kaltsit.api.types import Completion, ToolCall
+from kaltsit.brain.agent import KaltsitAgent
+from kaltsit.brain.knowledge import FactStore
+from kaltsit.brain.store import TurnStore
+from kaltsit.brain.toolbox import SCHEMAS, Toolbox
+from kaltsit.brain.topics import TopicStore
+from kaltsit.errors import ProviderError
+
+
+class ToolBrain:
+    """Returns queued completions; records the tools it was offered."""
+
+    name = "fake"
+
+    def __init__(self, results):
+        self.results = list(results)
+        self.offered: list[object] = []
+        self.messages: list[list[dict]] = []
+
+    def generate(self, messages):
+        return self.complete(messages).text
+
+    def complete(self, messages, *, tools=None):
+        self.offered.append(tools)
+        self.messages.append([dict(m) for m in messages])
+        return self.results.pop(0) if self.results else Completion(text="done")
+
+
+def call(name, **arguments):
+    return ToolCall(id=f"call_{name}", name=name, arguments=json.dumps(arguments))
+
+
+class Stores(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        db = self.dir / "memory.db"
+        self.topics, self.facts = TopicStore(db), FactStore(db)
+        self.box = Toolbox(self.topics, self.facts)
+
+
+class TestToolSurface(Stores):
+    def test_readers_and_writers_are_separate_tools(self):
+        names = [schema["function"]["name"] for schema in SCHEMAS]
+        self.assertEqual(
+            names,
+            [
+                "search_facts",
+                "read_fact",
+                "search_topics",
+                "read_topic",
+                "save_fact",
+                "save_topic",
+            ],
+        )
+
+    def test_schemas_are_withheld_when_off(self):
+        self.assertIsNone(self.box.schemas("off"))
+        self.assertEqual(self.box.schemas("auto"), SCHEMAS)
+
+    def test_search_facts_returns_only_facts(self):
+        self.facts.remember("llm_model", "deepseek-v4.1-flash")
+        self.topics.add("Kafka migration", "moving consumers")
+        out = self.box.call("search_facts", '{"query": "kafka model"}')
+        self.assertIn("llm_model", out)
+        self.assertNotIn("Kafka migration", out)
+
+    def test_search_topics_returns_only_topics(self):
+        self.facts.remember("llm_model", "deepseek-v4.1-flash")
+        self.topics.add("Kafka migration", "moving consumers")
+        out = self.box.call("search_topics", '{"query": "kafka model"}')
+        self.assertIn("Kafka migration", out)
+        self.assertNotIn("llm_model", out)
+
+    def test_empty_searches_say_so(self):
+        self.assertEqual(self.box.call("search_facts", '{"query": "zzz"}'), "no facts matched")
+        self.assertEqual(self.box.call("search_topics", '{"query": "zzz"}'), "no topics matched")
+
+    def test_read_fact_shows_current_and_earlier_values(self):
+        self.facts.remember("llm_model", "deepseek")
+        self.facts.remember("llm_model", "claude")
+        out = self.box.call("read_fact", '{"subject": "llm_model"}')
+        self.assertIn("llm_model: claude", out)
+        self.assertIn("earlier: deepseek", out)
+        self.assertIn("no fact stored", self.box.call("read_fact", '{"subject": "nope"}'))
+
+    def test_read_topic_by_id(self):
+        topic_id = self.topics.add("Kafka migration", "moving consumers")
+        self.assertIn("moving consumers", self.box.call("read_topic", f'{{"id": {topic_id}}}'))
+        self.assertIn("no topic", self.box.call("read_topic", '{"id": 999}'))
+
+    def test_save_fact_adds_then_updates(self):
+        self.box.call("save_fact", '{"subject": "llm_model", "content": "deepseek"}')
+        self.box.call("save_fact", '{"subject": "llm_model", "content": "claude"}')
+        self.assertEqual(self.facts.count(), 2)
+        self.assertEqual([h["content"] for h in self.facts.search("model")], ["claude"])
+
+    def test_save_topic_creates_then_rewrites(self):
+        created = self.box.call("save_topic", '{"title": "Kafka", "summary": "first pass"}')
+        topic_id = int(created.split()[-1])
+        self.box.call(
+            "save_topic", f'{{"id": {topic_id}, "title": "Kafka", "summary": "final plan"}}'
+        )
+        stored = self.topics.get(topic_id)
+        assert stored is not None
+        self.assertEqual(stored["summary"], "final plan")
+        unknown = self.box.call("save_topic", '{"id": 99, "title": "x", "summary": "y"}')
+        self.assertIn("no topic", unknown)
+
+    def test_writers_need_their_fields(self):
+        self.assertIn("error", self.box.call("save_fact", '{"subject": "x"}'))
+        self.assertIn("error", self.box.call("save_topic", '{"title": "x"}'))
+
+    def test_bad_arguments_do_not_raise(self):
+        self.assertIn("error", self.box.call("search_facts", "not json"))
+        self.assertIn("error", self.box.call("nope", "{}"))
+
+    def test_log_names_the_source_of_each_call(self):
+        with self.assertLogs("kaltsit.brain.toolbox", level="INFO") as logs:
+            self.box.call("search_facts", '{"query": "kafka"}')
+            self.box.call("search_topics", '{"query": "kafka"}', source="code")
+        output = "\n".join(logs.output)
+        self.assertIn("tool search_facts source=model", output)
+        self.assertIn("tool search_topics source=code", output)
+
+
+class TestToolLoop(Stores):
+    def agent(self, brain, mode="auto", max_calls=3):
+        return KaltsitAgent(
+            brain,
+            store=TurnStore(self.dir / "memory.jsonl"),
+            topics=self.topics,
+            facts=self.facts,
+            toolbox=self.box,
+            tool_mode=mode,
+            max_tool_calls=max_calls,
+        )
+
+    def test_tool_call_is_executed_then_answered(self):
+        self.facts.remember("kaltsit_tts", "ElevenLabs voice qk4C")
+        brain = ToolBrain(
+            [
+                Completion(text="", tool_calls=[call("search_facts", query="tts voice")]),
+                Completion(text="You use ElevenLabs."),
+            ]
+        )
+        self.assertEqual(self.agent(brain).respond("which voice?"), "You use ElevenLabs.")
+        self.assertEqual(brain.offered[0], SCHEMAS)
+
+        follow_up = brain.messages[-1]
+        self.assertEqual(follow_up[-2]["role"], "assistant")
+        self.assertEqual(follow_up[-1]["role"], "tool")
+        self.assertEqual(follow_up[-1]["tool_call_id"], "call_search_facts")
+        self.assertIn("ElevenLabs voice qk4C", follow_up[-1]["content"])
+
+    def test_budget_forces_an_answer_instead_of_failing(self):
+        brain = ToolBrain(
+            [
+                Completion(text="", tool_calls=[call("search_facts", query="a")]),
+                Completion(text="", tool_calls=[call("search_facts", query="b")]),
+                Completion(text="", tool_calls=[call("search_facts", query="c")]),
+                Completion(text="answering with what I have"),
+            ]
+        )
+        self.assertEqual(
+            self.agent(brain, max_calls=2).respond("loop forever"),
+            "answering with what I have",
+        )
+        self.assertIsNone(brain.offered[-1])
+
+    def test_budget_that_is_ignored_is_an_error(self):
+        brain = ToolBrain(
+            [Completion(text="", tool_calls=[call("search_facts", query="x")]) for _ in range(4)]
+        )
+        with self.assertRaises(ProviderError):
+            self.agent(brain, max_calls=1).respond("loop forever")
+
+    def test_off_mode_never_sends_tools(self):
+        brain = ToolBrain([Completion(text="plain answer")])
+        self.assertEqual(self.agent(brain, mode="off").respond("hi"), "plain answer")
+        self.assertIsNone(brain.offered[0])
+
+    def test_always_mode_adds_the_nudge(self):
+        brain = ToolBrain([Completion(text="ok")])
+        agent = self.agent(brain, mode="always")
+        self.assertIn("call search_facts and search_topics", agent._system_for("hi"))
+
+    def test_tools_on_means_no_code_side_injection(self):
+        self.facts.remember("llm_model", "deepseek-v4.1-flash")
+        self.topics.add("Kafka migration", "moving consumers")
+        brain = ToolBrain([Completion(text="ok")])
+        with self.assertLogs("kaltsit.brain.agent", level="INFO") as logs:
+            prompt = self.agent(brain)._system_for("kafka model")
+        self.assertNotIn("Known facts", prompt)
+        self.assertNotIn("Earlier topic", prompt)
+        self.assertIn("injected=False", "\n".join(logs.output))
+
+    def test_tool_instructions_are_a_separate_block(self):
+        brain = ToolBrain([Completion(text="ok")])
+        system = self.agent(brain)._system_for("hi")
+        self.assertIn("Memory tools are available", system)
+        self.assertIn("You are Kaltsit", system)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,20 +1,11 @@
-"""Persona and system prompt. Product content lives here, not in the dispatch code."""
+"""System prompt assembly. The text itself lives in :mod:`kaltsit.brain.prompts`."""
 
 from __future__ import annotations
 
-PERSONA = (
-    "You are Kaltsit a girl with cold personality who came from a really high social "
-    "status background. You are very good at giving concise and direct answers. You don't "
-    "care about the feelings of others and you don't care about the consequences of your "
-    "words. You are very confident in yourself and you don't care about what others think "
-    "of you."
-)
+from kaltsit.brain.prompts import MEMORY_NOTE, PERSONA
 
-MEMORY_INSTRUCTION = (
-    "The messages above are your previous conversation with the user. Use them to stay "
-    "consistent and to refer back to things the user said before. If there are no previous "
-    "messages, this is the start of the conversation."
-)
+#: Kept as module-level aliases so existing imports keep working.
+MEMORY_INSTRUCTION = MEMORY_NOTE
 
 
 def build_system_prompt(

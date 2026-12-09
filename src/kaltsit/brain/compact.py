@@ -12,21 +12,14 @@ from collections.abc import Sequence
 
 from kaltsit.brain.base import Brain, Message
 from kaltsit.brain.knowledge import FactStore
+from kaltsit.brain.prompts import COMPACTION
 from kaltsit.brain.store import TurnStore
 from kaltsit.brain.topics import TopicStore
 from kaltsit.errors import ProviderError
 
 log = logging.getLogger(__name__)
 
-PROMPT = """You are compacting a conversation into long-term memory.
-Reply with JSON only, no prose:
-{"topics":[{"title":"...","summary":"..."}],"facts":[{"subject":"...","content":"..."}]}
-
-Rules:
-- topics cover the dialogue in order; one topic per distinct subject; summary under 60 words.
-- facts are durable statements about the user, their work, projects, tools or preferences.
-- subject is a short stable key (e.g. "llm_model", "kaltsit_memory"); content is one sentence.
-- omit small talk. If nothing is worth keeping, return empty lists."""
+PROMPT = COMPACTION
 
 
 def extract(brain: Brain, turns: Sequence[tuple[str, str]]) -> tuple[list[dict], list[dict]]:
@@ -89,11 +82,9 @@ def compact(
     store.archive(old)
     store.replace(keep)
     log.info(
-        log.info(
-            "compacted %d turns into %d topics, %d facts",
-            len(old),
-            len(topic_rows),
-            len(fact_rows),
-        )
+        "compacted source=code turns=%d topics=%d facts=%d",
+        len(old),
+        len(topic_rows),
+        len(fact_rows),
     )
     return {"topics": len(topic_rows), "facts": len(fact_rows)}

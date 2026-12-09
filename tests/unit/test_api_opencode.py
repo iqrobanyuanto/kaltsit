@@ -89,6 +89,69 @@ class TestRoundTrip(unittest.TestCase):
             {"messages": [{"role": "user", "content": "hello"}], "model": "m"},
         )
 
+    def test_usage_and_tool_calls_are_logged(self):
+        reply = json.dumps(
+            {
+                "model": "m",
+                "choices": [
+                    {
+                        "message": {
+                            "content": "",
+                            "tool_calls": [
+                                {
+                                    "id": "call_1",
+                                    "type": "function",
+                                    "function": {
+                                        "name": "search_facts",
+                                        "arguments": '{"query": "kafka"}',
+                                    },
+                                }
+                            ],
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": 120,
+                    "completion_tokens": 8,
+                    "total_tokens": 128,
+                    "completion_tokens_details": {"reasoning_tokens": 5},
+                    "prompt_tokens_details": {"cached_tokens": 64},
+                    "cost": 0,
+                    "opencode": {"billing_source": "go", "list_cost": 1.2e-05},
+                },
+            }
+        ).encode()
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(reply)))
+                self.end_headers()
+                self.wfile.write(reply)
+
+            def log_message(self, format, *args):  # noqa: A002 - base signature
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        client = OpenCodeClient(
+            f"http://127.0.0.1:{server.server_port}/v1", api_key="sk-test", model="m"
+        )
+        with self.assertLogs("kaltsit.api.chat_completions.client", level="DEBUG") as logs:
+            completion = client.complete([{"role": "user", "content": "hello"}])
+
+        self.assertEqual(completion.tool_calls[0].name, "search_facts")
+        output = "\n".join(logs.output)
+        self.assertIn("usage: prompt=120 completion=8 total=128 reasoning=5 cached=64", output)
+        self.assertIn("cost: 0 billing=go list=1.2e-05", output)
+        self.assertIn("tool_calls: [('search_facts', '{\"query\": \"kafka\"}')]", output)
+
 
 if __name__ == "__main__":
     unittest.main()

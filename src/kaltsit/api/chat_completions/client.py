@@ -7,14 +7,17 @@ an optional ``hint`` so errors name the right thing.
 from __future__ import annotations
 
 import json
+import logging
 import urllib.error
 import urllib.request
 from collections.abc import Sequence
 from typing import Any
 
 from kaltsit import __version__
-from kaltsit.api.types import Completion, Message
+from kaltsit.api.types import Completion, Message, ToolCall
 from kaltsit.errors import ConfigError, ProviderError
+
+log = logging.getLogger(__name__)
 
 #: Gateways sit behind Cloudflare, which 403s (error code 1010) on a generic
 #: urllib User-Agent, so every request identifies this client.
@@ -49,10 +52,14 @@ class ChatCompletionsClient:
             headers["Authorization"] = f"Bearer {self.api_key}"
         return headers
 
-    def build_payload(self, messages: Sequence[Message]) -> dict[str, Any]:
+    def build_payload(
+        self, messages: Sequence[Message], tools: Sequence[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         payload: dict[str, Any] = {"messages": list(messages)}
         if self.model:
             payload["model"] = self.model
+        if tools:
+            payload["tools"] = list(tools)
         return payload
 
     def parse_response(self, data: dict[str, Any]) -> Completion:
@@ -60,18 +67,57 @@ class ChatCompletionsClient:
         if not choices:
             raise ProviderError(f"{self.label} returned no choices: {str(data)[:300]}")
         choice = choices[0]
-        text = ((choice.get("message") or {}).get("content") or "").strip()
-        if not text:
+        message = choice.get("message") or {}
+        text = (message.get("content") or "").strip()
+        calls = [
+            ToolCall(
+                id=str(call.get("id") or ""),
+                name=str((call.get("function") or {}).get("name") or ""),
+                arguments=str((call.get("function") or {}).get("arguments") or "{}"),
+            )
+            for call in message.get("tool_calls") or []
+        ]
+        if not text and not calls:
             raise ProviderError(f"{self.label} returned an empty message")
+        usage = data.get("usage") or {}
+        details = usage.get("completion_tokens_details") or {}
+        log.debug(
+            "%s usage: prompt=%s completion=%s total=%s reasoning=%s cached=%s",
+            self.label,
+            usage.get("prompt_tokens"),
+            usage.get("completion_tokens"),
+            usage.get("total_tokens"),
+            details.get("reasoning_tokens"),
+            (usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
+        )
+        billing = usage.get("opencode") or {}
+        if billing or usage.get("cost") is not None:
+            log.debug(
+                "%s cost: %s billing=%s list=%s allowance=%s",
+                self.label,
+                usage.get("cost"),
+                billing.get("billing_source"),
+                billing.get("list_cost"),
+                billing.get("allowance"),
+            )
+        if calls:
+            log.debug(
+                "%s tool_calls: %s",
+                self.label,
+                [(call.name, call.arguments) for call in calls],
+            )
         return Completion(
             text=text,
             model=data.get("model"),
             finish_reason=choice.get("finish_reason"),
+            tool_calls=calls,
         )
 
-    def complete(self, messages: Sequence[Message]) -> Completion:
+    def complete(
+        self, messages: Sequence[Message], *, tools: Sequence[dict[str, Any]] | None = None
+    ) -> Completion:
         """POST one request and normalize the response."""
-        body = json.dumps(self.build_payload(messages)).encode("utf-8")
+        body = json.dumps(self.build_payload(messages, tools)).encode("utf-8")
         request = urllib.request.Request(
             self.url, data=body, headers=self.build_headers(), method="POST"
         )
