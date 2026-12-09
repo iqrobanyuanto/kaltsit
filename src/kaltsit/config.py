@@ -5,8 +5,8 @@ One declarative table (`SETTINGS`) holds, for each setting:
 
 Everything else is derived from it:
 
-* ``config.toml`` — generated, human-editable overrides (``make config``)
 * ``.env.example`` — generated reference of every env var (``make config``)
+* ``config.toml`` — optional override file, not generated
 * ``Config.from_env()`` — resolution and coercion
 * ``kaltsit --print-config`` — effective values, secrets masked
 
@@ -16,8 +16,9 @@ Precedence, highest first:
 
 Secrets (API keys) are env-only and are never written to ``config.toml``.
 
-The config file is ``KALTSIT_CONFIG`` or ``./config.toml``; pass ``--config`` to
-override. Relative paths in the file resolve against the project root.
+Settings come from the environment and ``.env``. A TOML layer is optional:
+``KALTSIT_CONFIG``, ``--config PATH``, or ``./config.toml`` if you create one.
+Relative paths in it resolve against the project root.
 """
 
 from __future__ import annotations
@@ -87,7 +88,7 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("tts", "api_key", "TTS_API_KEY", "", "str", secret=True),
     # -- memory ------------------------------------------------------------
     Setting("memory", "max_turns", "MEMORY_MAX_TURNS", 8, "int"),
-    Setting("memory", "max_chars", "MEMORY_MAX_CHARS", 6000, "int"),
+    Setting("memory", "compact_at_chars", "MEMORY_COMPACT_AT_CHARS", 24000, "int"),
     # -- brain -------------------------------------------------------------
     Setting("brain", "engine", "BRAIN_ENGINE", "gemma", "str", aliases=("BRAIN_CLIENT",)),
     Setting("brain", "model", "BRAIN_MODEL", "", "str"),
@@ -156,7 +157,7 @@ class TtsConfig:
 @dataclass(frozen=True)
 class MemoryConfig:
     max_turns: int
-    max_chars: int
+    compact_at_chars: int = 24000
 
 
 @dataclass(frozen=True)
@@ -445,23 +446,22 @@ def describe(config: Config) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def write_reference_files(directory: Path | str = PROJECT_ROOT) -> tuple[Path, Path]:
-    """Write config.toml and .env.example from SETTINGS."""
-    target = Path(directory)
-    config_path = target / "config.toml"
-    env_path = target / ".env.example"
-    config_path.write_text(render_toml(), encoding="utf-8")
+def write_reference_files(directory: Path | str = PROJECT_ROOT) -> tuple[Path]:
+    """Write ``.env.example`` from SETTINGS.
+
+    ``config.toml`` is optional and no longer generated: settings come from the
+    environment and ``.env``. Pass ``KALTSIT_CONFIG`` if you want a TOML layer.
+    """
+    env_path = Path(directory) / ".env.example"
     env_path.write_text(render_env_example(), encoding="utf-8")
-    return config_path, env_path
+    return (env_path,)
 
 
 if __name__ == "__main__":  # pragma: no cover - developer utility
     import argparse
 
     parser = argparse.ArgumentParser(prog="kaltsit.config", description=__doc__)
-    parser.add_argument(
-        "--write", action="store_true", help="generate config.toml and .env.example"
-    )
+    parser.add_argument("--write", action="store_true", help="generate .env.example")
     parser.add_argument("--dir", default=str(PROJECT_ROOT), help="output directory")
     parser.add_argument("--toml", action="store_true", help="print config.toml to stdout")
     parser.add_argument("--env", action="store_true", help="print .env.example to stdout")

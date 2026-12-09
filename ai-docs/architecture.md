@@ -68,8 +68,8 @@ KaltsitAgent            owns memory + validation
   `user`/`assistant` turns, not prose in the system prompt.
 - A turn is recorded **only** after a non-empty reply. Failed turns don't pollute
   memory.
-- `ConversationMemory` drops oldest turns beyond `max_turns` and beyond
-  `max_chars` (keeping at least one). Unbounded growth is impossible.
+- `ConversationMemory` drops oldest turns beyond `max_turns`; the prompt window
+  is bounded by turn count alone.
 
 ## Provider registry
 
@@ -185,7 +185,7 @@ constructor/method that uses them.
 
 One declarative table, `SETTINGS` in `config.py`, holds every setting:
 `(section, key, env name, default, kind, aliases, secret)`. Everything else is
-derived from it — including `config.toml`, `.env.example`, and `--print-config`.
+derived from it — including `.env.example`, the optional TOML path, and `--print-config`.
 
 ```
 process environment  >  .env  >  config.toml  >  SETTINGS defaults

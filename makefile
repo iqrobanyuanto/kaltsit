@@ -16,7 +16,7 @@ text:
 once:
 	PYTHONPATH=src $(PYTHON) -m kaltsit --once -v
 
-# Regenerate config.toml and .env.example from src/kaltsit/config.py::SETTINGS.
+# Regenerate .env.example from src/kaltsit/config.py::SETTINGS.
 config:
 	PYTHONPATH=src $(PYTHON) -m kaltsit.config --write
 

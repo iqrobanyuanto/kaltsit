@@ -77,12 +77,11 @@ class TestProviders(unittest.TestCase):
 
     def test_build_agent_wires_memory_from_config(self):
         config = Config.from_env(
-            {"MEMORY_MAX_TURNS": "3", "MEMORY_MAX_CHARS": "500"},
+            {"MEMORY_MAX_TURNS": "5"},
             load_env_file=False,
         )
         agent = build_agent(config)
-        self.assertEqual(agent.memory.max_turns, 3)
-        self.assertEqual(agent.memory.max_chars, 500)
+        self.assertEqual(agent.memory.max_turns, 5)
         self.assertEqual(agent.brain.name, "gemma")
 
 

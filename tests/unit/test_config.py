@@ -293,11 +293,6 @@ class TestRegistry(unittest.TestCase):
 
 
 class TestGeneratedFiles(unittest.TestCase):
-    def test_committed_config_toml_is_up_to_date(self):
-        path = Path("config.toml")
-        self.assertTrue(path.is_file(), "run `make config` to generate config.toml")
-        self.assertEqual(path.read_text(encoding="utf-8"), render_toml(), "run `make config`")
-
     def test_committed_env_example_is_up_to_date(self):
         path = Path(".env.example")
         self.assertTrue(path.is_file(), "run `make config` to generate .env.example")

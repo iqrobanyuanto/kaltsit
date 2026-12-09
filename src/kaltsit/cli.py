@@ -22,7 +22,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="Voice AI agent with a Kaltsit persona.",
     )
     parser.add_argument("--engine", choices=BRAIN_ENGINES, help="override BRAIN_ENGINE")
-    parser.add_argument("--config", metavar="PATH", help="config file (default: ./config.toml)")
+    parser.add_argument(
+        "--config", metavar="PATH", help="optional TOML config (default: ./config.toml if present)"
+    )
     parser.add_argument(
         "--text",
         metavar="PROMPT",

@@ -20,7 +20,10 @@ from kaltsit.api.opencode import OpenCodeClient
 from kaltsit.api.openrouter import OpenRouterClient
 from kaltsit.brain.agent import KaltsitAgent
 from kaltsit.brain.base import Brain, Message, split_system
+from kaltsit.brain.knowledge import FactStore
 from kaltsit.brain.memory import ConversationMemory
+from kaltsit.brain.store import TurnStore
+from kaltsit.brain.topics import TopicStore
 from kaltsit.config import BRAIN_ENGINES, BrainConfig, Config
 from kaltsit.errors import ConfigError
 
@@ -127,6 +130,17 @@ def build_brain(config: Config, engine: str | None = None) -> Brain:
 def build_agent(config: Config, engine: str | None = None) -> KaltsitAgent:
     memory = ConversationMemory(
         max_turns=config.memory.max_turns,
-        max_chars=config.memory.max_chars,
     )
-    return KaltsitAgent(build_brain(config, engine), memory)
+    store = TurnStore(config.data_dir / "memory.jsonl")
+    # Reload the recent tail so a restart continues the same conversation.
+    for user, reply in store.tail(max_turns=config.memory.max_turns):
+        memory.add(user, reply)
+    memory_db = config.data_dir / "memory.db"
+    return KaltsitAgent(
+        build_brain(config, engine),
+        memory,
+        store=store,
+        topics=TopicStore(memory_db),
+        facts=FactStore(memory_db),
+        compact_at_chars=config.memory.compact_at_chars,
+    )

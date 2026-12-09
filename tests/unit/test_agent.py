@@ -9,6 +9,14 @@ from kaltsit.brain.memory import ConversationMemory
 from kaltsit.errors import ProviderError
 
 
+class FakeStore:
+    def __init__(self):
+        self.lines: list[tuple[str, str]] = []
+
+    def append(self, role, text, *, topic=None):
+        self.lines.append((role, text))
+
+
 class FakeBrain:
     name = "fake"
 
@@ -19,6 +27,34 @@ class FakeBrain:
     def generate(self, messages):
         self.calls.append([dict(m) for m in messages])
         return self.replies.pop(0) if self.replies else ""
+
+
+class TestTurnLog(unittest.TestCase):
+    def test_both_sides_of_a_turn_are_recorded(self):
+        store = FakeStore()
+        agent = KaltsitAgent(FakeBrain(["reply"]), store=store)
+        agent.respond("question")
+        self.assertEqual(store.lines, [("user", "question"), ("assistant", "reply")])
+
+    def test_failed_generation_still_records_the_user_turn(self):
+        store = FakeStore()
+
+        class Exploding(FakeBrain):
+            def generate(self, messages):
+                raise ProviderError("boom")
+
+        with self.assertRaises(ProviderError):
+            KaltsitAgent(Exploding(), store=store).respond("question")
+        self.assertEqual(store.lines, [("user", "question")])
+
+    def test_empty_input_records_nothing(self):
+        store = FakeStore()
+        with self.assertRaises(ProviderError):
+            KaltsitAgent(FakeBrain(), store=store).respond("   ")
+        self.assertEqual(store.lines, [])
+
+    def test_agent_without_store_still_works(self):
+        self.assertEqual(KaltsitAgent(FakeBrain(["ok"])).respond("q"), "ok")
 
 
 class TestAgent(unittest.TestCase):
@@ -33,7 +69,7 @@ class TestAgent(unittest.TestCase):
 
     def test_history_is_sent_as_turns(self):
         brain = FakeBrain(["first reply", "second reply"])
-        agent = KaltsitAgent(brain, ConversationMemory(max_turns=5, max_chars=10000))
+        agent = KaltsitAgent(brain, ConversationMemory(max_turns=5))
         agent.respond("q1")
         agent.respond("q2")
 

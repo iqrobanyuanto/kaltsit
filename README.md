@@ -66,25 +66,26 @@ check a provider without loading any speech model.
 
 ## Configuration
 
-All settings live in one place: `config.toml` (every key is annotated with the
-environment variable that overrides it). It is generated from the
-`SETTINGS` table in `src/kaltsit/config.py`, so the two can never drift.
+All settings come from the environment and `.env`; every key is listed and
+documented in `.env.example`, generated from the `SETTINGS` table in
+`src/kaltsit/config.py`, so the two can never drift.
 
 Precedence, highest first:
 
 ```
-process environment  >  .env  >  config.toml  >  defaults in config.py
+process environment  >  .env  >  optional config.toml  >  defaults in config.py
 ```
 
 ```bash
 cp .env.example .env      # every override, already documented
-make config               # regenerate config.toml + .env.example
+make config               # regenerate .env.example
 kaltsit --print-config    # what is actually in effect (secrets masked)
 ```
 
-Secrets (`BRAIN_API_KEY`, `STT_API_KEY`, `TTS_API_KEY`) are env-only and are
-never accepted from `config.toml`. Only the selected engine's credential is
-required.
+A `config.toml` is optional and **not** generated: point `KALTSIT_CONFIG` (or
+`--config PATH`) at one if you prefer a file layer. Secrets (`BRAIN_API_KEY`,
+`STT_API_KEY`, `TTS_API_KEY`) are env-only either way. Only the selected engine's
+credential is required.
 
 The most-touched keys:
 
@@ -103,7 +104,8 @@ The most-touched keys:
 | `stt.api_key` / `tts.api_key` | env only | `STT_API_KEY`, `TTS_API_KEY`; engine-agnostic, never in `config.toml` |
 | `audio.silence_threshold` | `0.009` | env `SILENCE_THRESHOLD`, RMS gate |
 | `audio.input_device` / `audio.output_device` | empty | env `AUDIO_INPUT_DEVICE`, `AUDIO_OUTPUT_DEVICE`; ALSA `hw:` name or index, empty = system default |
-| `memory.max_turns` / `max_chars` | `8` / `6000` | env `MEMORY_MAX_TURNS`, `MEMORY_MAX_CHARS` |
+| `memory.max_turns` | `8` | env `MEMORY_MAX_TURNS`; turns kept in the prompt |
+| `memory.compact_at_chars` | `24000` | env `MEMORY_COMPACT_AT_CHARS`; active turn file size that triggers compaction |
 
 `KALTSIT_CONFIG` (or `--config PATH`) selects a different config file.
 

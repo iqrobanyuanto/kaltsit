@@ -109,7 +109,7 @@ outside it.
 
 ## 10. Memory is bounded, and failures don't count
 
-`ConversationMemory` keeps at most `max_turns` turns and `max_chars` chars,
+`ConversationMemory` keeps at most `max_turns` turns,
 dropping oldest (always keeping one). A turn is added only after a non-empty
 reply, so a provider failure doesn't poison history. `agent.reset()` clears it.
 

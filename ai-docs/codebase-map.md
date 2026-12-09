@@ -128,8 +128,12 @@ build arguments → call client → return `completion.text`.
 |---|---|
 | `base.py` | `Message` TypedDict, `split_system(messages) -> (system, conversation)`, `Brain` Protocol (`name`, `generate(messages)`) |
 | `persona.py` | `PERSONA`, `MEMORY_INSTRUCTION`, `build_system_prompt()` |
-| `memory.py` | `ConversationMemory(max_turns, max_chars)`; `add`, `messages`, `reset`, `char_count`, `__len__` |
-| `agent.py` | `KaltsitAgent(brain, memory=None, system_prompt=None)`; `respond(text)`, `reset()`, `use_memory`; rejects empty input/reply |
+| `memory.py` | `ConversationMemory(max_turns)`; `add`, `messages`, `reset`, `char_count`, `__len__` |
+| `topics.py` | `TopicStore(path)` — FTS5 table `topics(title, summary, t0, t1)` in `data/memory.db`; `add()`, `search(text, limit)` by bm25, `count()`. `match_query()` quotes words so punctuation never breaks MATCH. |
+| `knowledge.py` | `FactStore(path)` — FTS5 table `facts(subject, content, created_at, supersedes)` in the same `data/memory.db`; `remember(subject, content)` supersedes that subject's head; `search()` returns chain heads only. |
+| `compact.py` | `PROMPT`, `extract(brain, turns)` (tolerates prose around JSON, drops malformed rows, swallows `ProviderError`), `compact(brain, store, topics, facts, keep_turns=4)` → summarize, write both stores, archive, trim the active file. |
+| `store.py` | `TurnStore(path)` — append-only JSONL, one line per turn `{ts, role, text, topic}`; `append()` never raises (logs a warning on OSError). `TurnSink` Protocol lets tests pass a fake. |
+| `agent.py` | prompt = persona + retrieved facts + one earlier topic summary + recent turns; `_maybe_compact()` fires when the active file passes `MEMORY_COMPACT_AT_CHARS`. | `KaltsitAgent(brain, memory=None, system_prompt=None)`; `respond(text)`, `reset()`, `use_memory`; rejects empty input/reply |
 | `providers.py` | `GemmaBrain`, `ClaudeBrain`, `OpenRouterBrain`, `OpenCodeBrain`, `ENGINES` registry, `DEFAULT_MODELS`/`DEFAULT_BASE_URLS`, `build_brain(config, engine=None)`, `build_agent(config, engine=None)`. Each adapter is ~15 lines; asserts registry == `BRAIN_ENGINES` |
 
 ## `tests/`

@@ -12,7 +12,7 @@ make text PROMPT="hi"       # text-only brain turn: no mic, no TTS
 PYTHONPATH=src python3 -m kaltsit --text "hi"
 
 # Configuration
-make config                 # regenerate config.toml + .env.example from SETTINGS
+make config                 # regenerate .env.example from SETTINGS
 make print-config           # effective config, secrets masked
 kaltsit --config other.toml --print-config
 
@@ -88,7 +88,7 @@ history, message roles, manifests or sentence streaming belongs above it.
   name, default, kind), regenerate with `make config`, and wire the value through
   the consumer. Do not add defaults to the dataclasses — `SETTINGS` is the single
   source. Secrets get `secret=True` and never appear in `config.toml`.
-- **Precedence**: process env > `.env` > `config.toml` > `SETTINGS` defaults. A
+- **Precedence**: process env > `.env` > optional `KALTSIT_CONFIG` TOML > `SETTINGS` defaults. A
   change that reads a file or env directly breaks the `--print-config` contract.
 - **Imports**: the package is `kaltsit` (src layout). No `services.*` or
   `src.services.*` imports; no `PYTHONPATH` hacks in code.
