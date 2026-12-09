@@ -34,15 +34,13 @@ Search before claiming you do not know; never invent memories."""
 
 TOOL_FORCE = "Before answering, call search_facts and search_topics at least once."
 
-COMPACTION = """You are compacting a conversation into long-term memory.
-Reply with JSON only, no prose:
-{"topics":[{"title":"...","summary":"..."}],"facts":[{"subject":"...","content":"..."}]}
+SUMMARY = """Fold this stretch of conversation into one paragraph of running context.
 
-Rules:
-- topics cover the dialogue in order; one topic per distinct subject; summary under 60 words.
-- facts are durable statements about the user, their work, projects, tools or preferences.
-- subject is a short stable key (e.g. "llm_model", "kaltsit_memory"); content is one sentence.
-- omit small talk. If nothing is worth keeping, return empty lists."""
+Reply with the paragraph only: plain prose, 80-150 words, no headings, no lists,
+no JSON. Merge the previous summary (if given) with the new turns into a single
+paragraph. Keep names, numbers, decisions, open questions and unfinished threads;
+drop greetings and small talk. Write about the user and the assistant in the
+third person."""
 
 FALLBACK_SYSTEM = "You are a helpful assistant."
 
@@ -52,7 +50,7 @@ PROMPTS: dict[str, str] = {
     "memory_note": MEMORY_NOTE,
     "tool_rules": TOOL_RULES,
     "tool_force": TOOL_FORCE,
-    "compaction": COMPACTION,
+    "summary": SUMMARY,
     "fallback_system": FALLBACK_SYSTEM,
 }
 

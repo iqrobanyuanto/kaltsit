@@ -29,7 +29,7 @@ class KaltsitAgent:
         store: TurnSink | None = None,
         topics: TopicStore | None = None,
         facts: FactStore | None = None,
-        compact_at_chars: int = 0,
+        summary_at_chars: int = 0,
         toolbox: Toolbox | None = None,
         tool_mode: str = "off",
         max_tool_calls: int = 3,
@@ -42,8 +42,8 @@ class KaltsitAgent:
         self.store = store
         self.topics = topics
         self.facts = facts
-        #: Compact when the active turn file passes this many characters; 0 = never.
-        self.compact_at_chars = compact_at_chars
+        #: Fold the file into a summary once it passes this many characters; 0 = never.
+        self.summary_at_chars = summary_at_chars
         self.toolbox = toolbox
         self.tool_mode = tool_mode
         self.max_tool_calls = max_tool_calls
@@ -117,6 +117,9 @@ class KaltsitAgent:
         of that only dilutes the prompt and makes "why did it miss?" unanswerable.
         """
         parts = [self.system_prompt]
+        summary = self._summary()
+        if summary:
+            parts.append(f"Earlier in this conversation:\n{summary}")
         inject_reads = self.toolbox is None or self.tool_mode == "off"
         fact_hits = self.facts.search(text) if inject_reads and self.facts is not None else []
         topic_hits = (
@@ -149,25 +152,27 @@ class KaltsitAgent:
             )
         return "\n\n".join(parts)
 
+    def _summary(self) -> str | None:
+        getter = getattr(self.store, "summary", None)
+        value = getter() if callable(getter) else None
+        return str(value) if value else None
+
     def _maybe_compact(self) -> None:
-        if not self.compact_at_chars or self.store is None:
-            return
-        if self.topics is None or self.facts is None:
+        """Fold the active file into a summary when it grows past the threshold."""
+        if not self.summary_at_chars or self.store is None:
             return
         path = getattr(self.store, "path", None)
         try:
             size = path.stat().st_size if path is not None else 0
         except OSError:
             return
-        if size < self.compact_at_chars:
+        if size < self.summary_at_chars:
             return
         try:
             compact(
                 self.brain,
                 self.store,  # type: ignore[arg-type]
-                self.topics,
-                self.facts,
-                keep_turns=max(2, self.memory.max_turns // 2),
+                keep_turns=max(2, self.memory.max_turns),
             )
         except ProviderError as exc:
             log.warning("compaction skipped: %s", exc)

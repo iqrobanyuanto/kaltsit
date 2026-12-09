@@ -89,8 +89,8 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("tts", "model", "TTS_MODEL", "eleven_multilingual_v2", "str"),
     Setting("tts", "api_key", "TTS_API_KEY", "", "str", secret=True),
     # -- memory ------------------------------------------------------------
-    Setting("memory", "max_turns", "MEMORY_MAX_TURNS", 8, "int"),
-    Setting("memory", "compact_at_chars", "MEMORY_COMPACT_AT_CHARS", 24000, "int"),
+    Setting("memory", "keep_turns", "MEMORY_KEEP_TURNS", 8, "int"),
+    Setting("memory", "summary_at_chars", "MEMORY_SUMMARY_AT_CHARS", 24000, "int"),
     # -- brain -------------------------------------------------------------
     Setting("brain", "engine", "BRAIN_ENGINE", "gemma", "str", aliases=("BRAIN_CLIENT",)),
     Setting("brain", "model", "BRAIN_MODEL", "", "str"),
@@ -160,8 +160,8 @@ class TtsConfig:
 
 @dataclass(frozen=True)
 class MemoryConfig:
-    max_turns: int
-    compact_at_chars: int = 24000
+    keep_turns: int = 8
+    summary_at_chars: int = 24000
 
 
 @dataclass(frozen=True)

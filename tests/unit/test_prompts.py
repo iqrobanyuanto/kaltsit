@@ -14,7 +14,7 @@ class TestPromptRegistry(unittest.TestCase):
             "memory_note",
             "tool_rules",
             "tool_force",
-            "compaction",
+            "summary",
             "fallback_system",
         }
         self.assertEqual(set(prompts.PROMPTS), expected)
@@ -29,7 +29,7 @@ class TestPromptRegistry(unittest.TestCase):
     def test_modules_share_the_same_strings(self):
         self.assertEqual(toolbox.INSTRUCTIONS, prompts.TOOL_RULES)
         self.assertEqual(toolbox.ALWAYS_HINT, prompts.TOOL_FORCE)
-        self.assertEqual(compact.PROMPT, prompts.COMPACTION)
+        self.assertEqual(compact.PROMPT, prompts.SUMMARY)
         self.assertEqual(providers._FALLBACK_SYSTEM, prompts.FALLBACK_SYSTEM)
 
     def test_system_prompt_is_built_from_the_persona_prompt(self):

@@ -1,14 +1,14 @@
-"""Stores under the agent: topics, facts, compaction, retrieval."""
+"""Stores under the agent: topics, facts, summarising compaction, retrieval."""
 
 from __future__ import annotations
 
-import json
 import tempfile
 import unittest
 from pathlib import Path
 
+from kaltsit.api.types import Completion
 from kaltsit.brain.agent import KaltsitAgent
-from kaltsit.brain.compact import compact, extract
+from kaltsit.brain.compact import compact, summarize
 from kaltsit.brain.knowledge import FactStore
 from kaltsit.brain.store import TurnStore
 from kaltsit.brain.topics import TopicStore
@@ -25,6 +25,9 @@ class FakeBrain:
     def generate(self, messages):
         self.calls.append([dict(m) for m in messages])
         return self.replies.pop(0) if self.replies else ""
+
+    def complete(self, messages, *, tools=None):
+        return Completion(text=self.generate(messages))
 
 
 class Temp(unittest.TestCase):
@@ -75,67 +78,73 @@ class TestFactStore(Temp):
         self.assertEqual([h["content"] for h in self.facts.search("editor")], ["helix"])
 
 
-class TestExtraction(unittest.TestCase):
-    def test_parses_json_even_with_surrounding_prose(self):
-        brain = FakeBrain(
-            [
-                'sure: {"topics":[{"title":"T","summary":"S"}],'
-                '"facts":[{"subject":"k","content":"v"}]} trailing'
-            ]
+class TestSummarize(unittest.TestCase):
+    def test_previous_summary_is_handed_to_the_model(self):
+        brain = FakeBrain(["merged paragraph"])
+        self.assertEqual(
+            summarize(brain, [("q", "a")], previous="we discussed kafka"),
+            "merged paragraph",
         )
-        topics, facts = extract(brain, [("q", "a")])
-        self.assertEqual(topics, [{"title": "T", "summary": "S"}])
-        self.assertEqual(facts, [{"subject": "k", "content": "v"}])
+        body = brain.calls[0][1]["content"]
+        self.assertIn("Previous summary:\nwe discussed kafka", body)
+        self.assertIn("User: q\nAssistant: a", body)
 
-    def test_non_json_reply_yields_nothing(self):
-        self.assertEqual(extract(FakeBrain(["no idea"]), [("q", "a")]), ([], []))
+    def test_first_summary_has_no_previous_block(self):
+        brain = FakeBrain(["first paragraph"])
+        summarize(brain, [("q", "a")])
+        self.assertNotIn("Previous summary", brain.calls[0][1]["content"])
 
-    def test_provider_error_yields_nothing(self):
+    def test_provider_error_returns_none(self):
         class Boom(FakeBrain):
             def generate(self, messages):
                 raise ProviderError("down")
 
-        self.assertEqual(extract(Boom(), [("q", "a")]), ([], []))
+        self.assertIsNone(summarize(Boom(), [("q", "a")]))
 
-    def test_malformed_entries_are_dropped(self):
-        brain = FakeBrain(
-            ['{"topics":[{"title":"T"},{"summary":"no title"}],"facts":[{"subject":"k"}]}']
-        )
-        topics, facts = extract(brain, [("q", "a")])
-        self.assertEqual(topics, [])
-        self.assertEqual(facts, [])
+    def test_empty_reply_returns_none(self):
+        self.assertIsNone(summarize(FakeBrain([""]), [("q", "a")]))
 
 
 class TestCompaction(Temp):
-    def test_old_turns_become_topics_and_facts_and_are_archived(self):
+    def test_old_turns_become_one_summary_and_are_archived(self):
         self.seed(6)
-        brain = FakeBrain(
-            [
-                json.dumps(
-                    {
-                        "topics": [{"title": "Kafka", "summary": "talked about consumers"}],
-                        "facts": [{"subject": "project", "content": "works on cx-backend"}],
-                    }
-                )
-            ]
-        )
+        brain = FakeBrain(["They talked about Kafka consumers."])
 
-        result = compact(brain, self.store, self.topics, self.facts, keep_turns=2)
+        result = compact(brain, self.store, keep_turns=2)
 
-        self.assertEqual(result, {"topics": 1, "facts": 1})
-        self.assertEqual(self.topics.count(), 1)
-        self.assertEqual(self.facts.count(), 1)
+        self.assertEqual(result, {"turns": 4, "summary": "They talked about Kafka consumers."})
+        self.assertEqual(self.store.summary(), "They talked about Kafka consumers.")
         self.assertEqual(len(self.store.load()), 2)
         archived = (self.dir / "memory-archive.jsonl").read_text().splitlines()
-        self.assertEqual(len(archived), 8)  # 4 pairs x 2 lines
+        self.assertEqual(len(archived), 8)  # 4 pairs x 2 lines, no prior summary to archive
+        self.assertEqual(self.topics.count(), 0)
+        self.assertEqual(self.facts.count(), 0)
+
+    def test_second_compaction_merges_and_archives_the_old_summary(self):
+        brain = FakeBrain(["v1", "v2"])
+        self.seed(4)
+        compact(brain, self.store, keep_turns=1)
+        self.seed(4)
+        compact(brain, self.store, keep_turns=2)
+
+        self.assertEqual(self.store.summary(), "v2")
+        self.assertIn("Previous summary:\nv1", brain.calls[1][1]["content"])
+        archived = (self.dir / "memory-archive.jsonl").read_text()
+        self.assertIn('"role": "summary"', archived)
+        self.assertIn("v1", archived)
+        self.assertNotIn("v2", archived)
+
+    def test_failed_summary_leaves_the_file_alone(self):
+        self.seed(6)
+        brain = FakeBrain([""])
+        self.assertEqual(compact(brain, self.store, keep_turns=2), {"turns": 0, "summary": None})
+        self.assertEqual(len(self.store.load()), 6)
+        self.assertFalse((self.dir / "memory-archive.jsonl").exists())
 
     def test_nothing_to_compact_when_turns_fit(self):
         self.seed(2)
         brain = FakeBrain()
-        self.assertEqual(
-            compact(brain, self.store, self.topics, self.facts, keep_turns=4),
-            {"topics": 0, "facts": 0},
-        )
+        self.assertEqual(compact(brain, self.store, keep_turns=4), {"turns": 0, "summary": None})
         self.assertEqual(brain.calls, [])
         self.assertEqual(len(self.store.load()), 2)
 
@@ -166,16 +175,20 @@ class TestAgentMemory(Temp):
         self.agent(brain).respond("hello there")
         self.assertNotIn("Known facts", brain.calls[0][0]["content"])
 
+    def test_summary_reaches_the_next_prompt(self):
+        self.store.replace([("q", "a")], summary="They agreed on the Kafka plan.")
+        brain = FakeBrain(["sure"])
+        self.agent(brain).respond("where were we?")
+        self.assertIn("Earlier in this conversation:\nThey agreed", brain.calls[0][0]["content"])
+
     def test_compaction_runs_once_the_file_is_large_enough(self):
-        self.seed(6)
-        brain = FakeBrain(
-            ["ok", json.dumps({"topics": [{"title": "T", "summary": "S"}], "facts": []})]
-        )
-        agent = self.agent(brain, compact_at_chars=1)
+        self.seed(12)
+        brain = FakeBrain(["ok", "the paragraph"])
+        agent = self.agent(brain, summary_at_chars=1)
         agent.respond("another")
 
-        self.assertEqual(self.topics.count(), 1)
-        self.assertLessEqual(len(self.store.load()), 5)
+        self.assertEqual(self.store.summary(), "the paragraph")
+        self.assertEqual(len(self.store.load()), 8)  # keep_turns default
 
 
 if __name__ == "__main__":

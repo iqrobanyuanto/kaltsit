@@ -61,21 +61,39 @@ class TurnStore:
         turns = self._pairs()
         return turns[-max(1, max_turns) :]
 
-    def archive(self, turns: list[tuple[str, str]]) -> None:
-        """Append turns to ``memory-archive.jsonl`` before they leave the active file."""
+    def summary(self) -> str | None:
+        """The running summary paragraph, if one has been folded yet."""
+        try:
+            lines = self.path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return None
+        for line in reversed(lines):
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if record.get("role") == "summary":
+                return str(record.get("text") or "") or None
+        return None
+
+    def archive(self, turns: list[tuple[str, str]], *, summary: str | None = None) -> None:
+        """Append turns, and the superseded summary, to ``memory-archive.jsonl``."""
         target = self.path.with_name("memory-archive.jsonl")
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             with target.open("a", encoding="utf-8") as handle:
+                if summary:
+                    handle.write(_record("summary", summary) + "\n")
                 for user, reply in turns:
                     handle.write(_record("user", user) + "\n")
                     handle.write(_record("assistant", reply) + "\n")
         except OSError as exc:
             log.warning("could not archive to %s: %s", target, exc)
 
-    def replace(self, turns: list[tuple[str, str]]) -> None:
-        """Rewrite the active file to exactly ``turns``."""
-        body = "".join(
+    def replace(self, turns: list[tuple[str, str]], *, summary: str | None = None) -> None:
+        """Rewrite the active file to the summary paragraph plus exactly ``turns``."""
+        body = (_record("summary", summary) + "\n") if summary else ""
+        body += "".join(
             _record("user", user) + "\n" + _record("assistant", reply) + "\n"
             for user, reply in turns
         )

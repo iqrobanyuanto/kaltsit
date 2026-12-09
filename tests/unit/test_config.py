@@ -42,7 +42,7 @@ class TestDefaults(unittest.TestCase):
         self.assertEqual(config.brain.api_key, "")
         self.assertEqual(config.audio.sample_rate, 16000)
         self.assertEqual(config.audio.channels, 1)
-        self.assertEqual(config.memory.max_turns, 8)
+        self.assertEqual(config.memory.keep_turns, 8)
         # Both slots default to the bundled ElevenLabs adapter.
         self.assertEqual(config.stt.engine, "elevenlabs")
         self.assertEqual(config.stt.model, "scribe_v1")

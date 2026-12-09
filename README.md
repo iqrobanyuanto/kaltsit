@@ -106,8 +106,8 @@ The most-touched keys:
 | `stt.api_key` / `tts.api_key` | env only | `STT_API_KEY`, `TTS_API_KEY`; engine-agnostic, never in `config.toml` |
 | `audio.silence_threshold` | `0.009` | env `SILENCE_THRESHOLD`, RMS gate |
 | `audio.input_device` / `audio.output_device` | empty | env `AUDIO_INPUT_DEVICE`, `AUDIO_OUTPUT_DEVICE`; ALSA `hw:` name or index, empty = system default |
-| `memory.max_turns` | `8` | env `MEMORY_MAX_TURNS`; turns kept in the prompt |
-| `memory.compact_at_chars` | `24000` | env `MEMORY_COMPACT_AT_CHARS`; active turn file size that triggers compaction |
+| `memory.keep_turns` | `8` | env `MEMORY_KEEP_TURNS`; recent turns kept verbatim in the prompt and in the active file |
+| `memory.summary_at_chars` | `24000` | env `MEMORY_SUMMARY_AT_CHARS`; active file size that triggers folding the older turns into the summary |
 
 `KALTSIT_CONFIG` (or `--config PATH`) selects a different config file.
 

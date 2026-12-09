@@ -77,7 +77,7 @@ class TestProviders(unittest.TestCase):
 
     def test_build_agent_wires_memory_from_config(self):
         config = Config.from_env(
-            {"MEMORY_MAX_TURNS": "5"},
+            {"MEMORY_KEEP_TURNS": "5"},
             load_env_file=False,
         )
         agent = build_agent(config)

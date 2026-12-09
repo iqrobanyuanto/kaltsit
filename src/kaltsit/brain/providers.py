@@ -154,11 +154,11 @@ def build_brain(config: Config, engine: str | None = None) -> Brain:
 
 def build_agent(config: Config, engine: str | None = None) -> KaltsitAgent:
     memory = ConversationMemory(
-        max_turns=config.memory.max_turns,
+        max_turns=config.memory.keep_turns,
     )
     store = TurnStore(config.data_dir / "memory.jsonl")
     # Reload the recent tail so a restart continues the same conversation.
-    for user, reply in store.tail(max_turns=config.memory.max_turns):
+    for user, reply in store.tail(max_turns=config.memory.keep_turns):
         memory.add(user, reply)
     memory_db = config.data_dir / "memory.db"
     topics, facts = TopicStore(memory_db), FactStore(memory_db)
@@ -168,7 +168,7 @@ def build_agent(config: Config, engine: str | None = None) -> KaltsitAgent:
         store=store,
         topics=topics,
         facts=facts,
-        compact_at_chars=config.memory.compact_at_chars,
+        summary_at_chars=config.memory.summary_at_chars,
         toolbox=Toolbox(topics, facts),
         tool_mode=config.brain.tools,
         max_tool_calls=config.brain.tool_calls,
