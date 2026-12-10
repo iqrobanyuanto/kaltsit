@@ -13,7 +13,7 @@ class FakeStore:
     def __init__(self):
         self.lines: list[tuple[str, str]] = []
 
-    def append(self, role, text, *, topic=None):
+    def append(self, role, text):
         self.lines.append((role, text))
 
 

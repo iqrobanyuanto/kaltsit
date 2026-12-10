@@ -1,7 +1,7 @@
 # Prefer the uv-managed venv (Python 3.12) when it exists; fall back to python3.
 PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 
-.PHONY: run run-stag text build test lint typecheck config clean
+.PHONY: run run-stag text once build test lint typecheck config print-config memory clean
 
 run: run-stag
 
@@ -22,6 +22,10 @@ config:
 
 print-config:
 	PYTHONPATH=src $(PYTHON) -m kaltsit --print-config
+
+# How big is memory.jsonl right now: turns, message chars, summary, archive.
+memory:
+	PYTHONPATH=src $(PYTHON) -m kaltsit --memory-stats
 
 build:
 	$(PYTHON) -m PyInstaller --name kaltsit --onefile --paths src \

@@ -80,6 +80,7 @@ process environment  >  .env  >  optional config.toml  >  defaults in config.py
 cp .env.example .env      # every override, already documented
 make config               # regenerate .env.example
 kaltsit --print-config    # what is actually in effect (secrets masked)
+kaltsit --memory-stats    # turns, message chars, summary chars, file + archive size
 ```
 
 A `config.toml` is optional and **not** generated: point `KALTSIT_CONFIG` (or

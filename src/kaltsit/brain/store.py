@@ -19,18 +19,13 @@ log = logging.getLogger(__name__)
 class TurnSink(Protocol):
     """Anything that can record a turn; ``TurnStore`` is the real one."""
 
-    def append(self, role: str, text: str, *, topic: int | None = None) -> None: ...
+    def append(self, role: str, text: str) -> None: ...
 
 
-def _record(role: str, text: str, topic: int | None = None) -> str:
+def _record(role: str, text: str) -> str:
     """One JSONL line for a turn."""
     return json.dumps(
-        {
-            "ts": datetime.now(UTC).isoformat(timespec="seconds"),
-            "role": role,
-            "text": text,
-            "topic": topic,
-        },
+        {"ts": datetime.now(UTC).isoformat(timespec="seconds"), "role": role, "text": text},
         ensure_ascii=False,
     )
 
@@ -39,12 +34,12 @@ class TurnStore:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
 
-    def append(self, role: str, text: str, *, topic: int | None = None) -> None:
+    def append(self, role: str, text: str) -> None:
         """Append one turn. Never raises."""
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a", encoding="utf-8") as handle:
-                handle.write(_record(role, text, topic) + "\n")
+                handle.write(_record(role, text) + "\n")
         except OSError as exc:
             log.warning("could not append to %s: %s", self.path, exc)
 
@@ -102,6 +97,27 @@ class TurnStore:
             self.path.write_text(body, encoding="utf-8")
         except OSError as exc:
             log.warning("could not rewrite %s: %s", self.path, exc)
+
+    def stats(self) -> dict[str, int]:
+        """Sizes of the active file and its archive, for ``--memory-stats``."""
+        turns = self.load()
+        try:
+            file_chars = len(self.path.read_text(encoding="utf-8"))
+        except OSError:
+            file_chars = 0
+        archive = self.path.with_name("memory-archive.jsonl")
+        try:
+            archive_bytes = archive.stat().st_size
+        except OSError:
+            archive_bytes = 0
+        return {
+            "turns": len(turns),
+            "message_chars": sum(len(user) + len(reply) for user, reply in turns),
+            "summary_chars": len(self.summary() or ""),
+            "file_bytes": self.path.stat().st_size if self.path.exists() else 0,
+            "file_chars": file_chars,
+            "archive_bytes": archive_bytes,
+        }
 
     def _pairs(self) -> list[tuple[str, str]]:
         try:

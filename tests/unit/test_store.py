@@ -26,8 +26,7 @@ class TestTurnStore(unittest.TestCase):
         records = self.read()
         self.assertEqual([r["role"] for r in records], ["user", "assistant"])
         self.assertEqual([r["text"] for r in records], ["hello", "hi"])
-        self.assertTrue(all(r["topic"] is None for r in records))
-        self.assertTrue(all("ts" in r for r in records))
+        self.assertEqual([sorted(r) for r in records], [["role", "text", "ts"]] * 2)
 
     def test_appending_never_truncates_history(self):
         for i in range(3):
@@ -43,10 +42,6 @@ class TestTurnStore(unittest.TestCase):
     def test_keeps_non_ascii_readable(self):
         self.store.append("user", "kenapa kok gitu — émoji ✅")
         self.assertIn("émoji ✅", self.path.read_text())
-
-    def test_topic_is_recorded_when_given(self):
-        self.store.append("assistant", "reply", topic=7)
-        self.assertEqual(self.read()[0]["topic"], 7)
 
     def test_tail_returns_pairs_oldest_first(self):
         for i in range(3):
@@ -88,6 +83,43 @@ class TestTurnStore(unittest.TestCase):
 
         with self.assertLogs("kaltsit.brain.store", level="WARNING"):
             TurnStore(blocker / "memory.jsonl").append("user", "hi")
+
+
+class TestStats(unittest.TestCase):
+    def test_counts_turns_chars_summary_and_archive(self):
+        import tempfile
+        from pathlib import Path
+
+        store = TurnStore(Path(tempfile.mkdtemp()) / "memory.jsonl")
+        store.append("user", "hello")
+        store.append("assistant", "hi there")
+        store.replace([("hello", "hi there")], summary="we said hello")
+
+        stats = store.stats()
+        self.assertEqual(stats["turns"], 1)
+        self.assertEqual(stats["message_chars"], len("hello") + len("hi there"))
+        self.assertEqual(stats["summary_chars"], len("we said hello"))
+        self.assertGreater(stats["file_chars"], stats["message_chars"])
+        self.assertEqual(stats["archive_bytes"], 0)
+
+
+class TestMemoryReport(unittest.TestCase):
+    def test_report_names_the_file_and_the_numbers(self):
+        import tempfile
+        from pathlib import Path
+
+        from kaltsit.cli import memory_report
+
+        path = Path(tempfile.mkdtemp()) / "memory.jsonl"
+        store = TurnStore(path)
+        store.append("user", "hello")
+        store.append("assistant", "hi")
+
+        report = memory_report(path)
+        self.assertIn(str(path), report)
+        self.assertIn("turns         1", report)
+        self.assertIn("message chars 7", report)
+        self.assertIn("summary chars 0", report)
 
 
 if __name__ == "__main__":

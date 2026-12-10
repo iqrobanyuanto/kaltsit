@@ -35,6 +35,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--strict", action="store_true", help="re-raise turn errors instead of continuing"
     )
     parser.add_argument(
+        "--memory-stats",
+        action="store_true",
+        help="report memory.jsonl size (turns, chars, summary, archive) and exit",
+    )
+    parser.add_argument(
         "--print-config",
         action="store_true",
         help="print the effective configuration (secrets masked) and exit",
@@ -52,6 +57,21 @@ def configure_logging(verbose: bool, level: str = "INFO") -> None:
     )
     for noisy in ("urllib3", "httpx", "httpcore"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
+def memory_report(path) -> str:
+    """Human-readable size report for one turn file."""
+    from kaltsit.brain.store import TurnStore
+
+    stats = TurnStore(path).stats()
+    return (
+        f"{path}\n"
+        f"  turns         {stats['turns']}\n"
+        f"  message chars {stats['message_chars']:,}\n"
+        f"  summary chars {stats['summary_chars']:,}\n"
+        f"  file          {stats['file_bytes']:,} bytes / {stats['file_chars']:,} chars\n"
+        f"  archive       {stats['archive_bytes']:,} bytes\n"
+    )
 
 
 def _install_sigterm_handler() -> None:
@@ -77,6 +97,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.print_config:
         print(describe(config), end="")
+        return 0
+
+    if args.memory_stats:
+        print(memory_report(config.data_dir / "memory.jsonl"), end="")
         return 0
 
     configure_logging(args.verbose, config.log_level)
