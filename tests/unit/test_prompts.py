@@ -16,6 +16,8 @@ class TestPromptRegistry(unittest.TestCase):
             "tool_force",
             "summary",
             "fallback_system",
+            "voice_style",
+            "chat_style",
         }
         self.assertEqual(set(prompts.PROMPTS), expected)
         for name, text in prompts.PROMPTS.items():
@@ -66,6 +68,12 @@ class TestPromptRegistry(unittest.TestCase):
 
         loaded = prompts.PromptSet(Path(tempfile.mkdtemp()))
         self.assertEqual(loaded.get("persona"), prompts.PERSONA)
+
+    def test_every_source_maps_to_a_known_prompt(self):
+        self.assertEqual(set(prompts.SOURCE_PROMPTS), {"voice", "chat"})
+        for name in prompts.SOURCE_PROMPTS.values():
+            self.assertIn(name, prompts.PROMPTS)
+            self.assertIn(name, prompts.FILE_NAMES)
 
     def test_system_prompt_is_built_from_the_persona_prompt(self):
         built = persona.build_system_prompt()

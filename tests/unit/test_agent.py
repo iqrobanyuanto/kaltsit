@@ -69,6 +69,23 @@ class TestAgent(unittest.TestCase):
         self.assertTrue(messages[0]["content"].startswith(prompts.PERSONA))
         self.assertEqual(messages[-1], {"role": "user", "content": "hello"})
 
+    def test_voice_turns_get_the_spoken_style_prompt(self):
+        brain = FakeBrain(["ok"])
+        agent = KaltsitAgent(brain)
+        agent.respond("hi", source="voice")
+        system = brain.calls[0][0]["content"]
+        self.assertIn(prompts.VOICE_STYLE, system)
+        self.assertNotIn(prompts.CHAT_STYLE, system)
+
+    def test_chat_is_the_default_and_unknown_sources_are_rejected(self):
+        brain = FakeBrain(["ok"])
+        agent = KaltsitAgent(brain)
+        agent.respond("hi")
+        self.assertIn(prompts.CHAT_STYLE, brain.calls[0][0]["content"])
+        self.assertNotIn(prompts.VOICE_STYLE, brain.calls[0][0]["content"])
+        with self.assertRaises(ProviderError):
+            agent.respond("hi", source="phone")
+
     def test_history_is_sent_as_turns(self):
         brain = FakeBrain(["first reply", "second reply"])
         agent = KaltsitAgent(brain, ConversationMemory(max_turns=5))

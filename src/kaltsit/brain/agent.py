@@ -12,7 +12,7 @@ from kaltsit.brain.compact import compact
 from kaltsit.brain.knowledge import FactStore
 from kaltsit.brain.memory import ConversationMemory
 from kaltsit.brain.persona import build_system_prompt
-from kaltsit.brain.prompts import PromptSet
+from kaltsit.brain.prompts import SOURCE_PROMPTS, PromptSet
 from kaltsit.brain.store import TurnSink
 from kaltsit.brain.toolbox import Toolbox
 from kaltsit.brain.topics import TopicStore
@@ -54,13 +54,19 @@ class KaltsitAgent:
         self.tool_mode = tool_mode
         self.max_tool_calls = max_tool_calls
 
-    def respond(self, user_text: str) -> str:
-        """Generate a reply, recording the turn only if it succeeded."""
+    def respond(self, user_text: str, *, source: str = "chat") -> str:
+        """Generate a reply, recording the turn only if it succeeded.
+
+        ``source`` picks the style prompt: ``voice`` for spoken turns, ``chat``
+        for anything read on a screen.
+        """
         text = (user_text or "").strip()
         if not text:
             raise ProviderError("cannot respond to empty input")
+        if source not in SOURCE_PROMPTS:
+            raise ProviderError(f"unknown source {source!r}; known: {sorted(SOURCE_PROMPTS)}")
 
-        messages: list[Message] = [{"role": "system", "content": self._system_for(text)}]
+        messages: list[Message] = [{"role": "system", "content": self._system_for(text, source)}]
         messages.extend(self.memory.messages())
         messages.append({"role": "user", "content": text})
 
@@ -116,13 +122,13 @@ class KaltsitAgent:
                 history.append({"role": "tool", "tool_call_id": call.id, "content": output})
                 used += 1
 
-    def _system_for(self, text: str) -> str:
+    def _system_for(self, text: str, source: str = "chat") -> str:
         """Persona, plus a code-side recall only when the model has no tools.
 
         With tools on, the model searches for itself — injecting keyword hits on top
         of that only dilutes the prompt and makes "why did it miss?" unanswerable.
         """
-        parts = [self.system_prompt]
+        parts = [self.system_prompt, self.prompts.get(SOURCE_PROMPTS[source])]
         summary = self._summary()
         if summary:
             parts.append(f"Earlier in this conversation:\n{summary}")

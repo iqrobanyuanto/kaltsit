@@ -44,6 +44,17 @@ paragraph. Keep names, numbers, decisions, open questions and unfinished threads
 drop greetings and small talk. Write about the user and the assistant in the
 third person."""
 
+VOICE_STYLE = """This reply will be spoken aloud by a text-to-speech voice.
+User natural language and answer in one or two short sentences. No markdown, no bullet points, no lists, no
+asterisks, no emoji, no stage directions, no escape sequence. Write numbers, units and symbols the way
+they are said out loud. If the answer needs structure, give the headline first and
+let the user ask for the rest. Make your answer to be as human as possible"""
+
+CHAT_STYLE = """This reply will be read on a screen.
+Keep it short. Short paragraphs are fine and light markdown is allowed, but no
+titles, no long lists, and never more than a few sentences unless the user asks
+for depth."""
+
 FALLBACK_SYSTEM = "You are a helpful assistant."
 
 #: Name -> text, for inspection or logging. Every prompt lives here.
@@ -54,7 +65,12 @@ PROMPTS: dict[str, str] = {
     "tool_force": TOOL_FORCE,
     "summary": SUMMARY,
     "fallback_system": FALLBACK_SYSTEM,
+    "voice_style": VOICE_STYLE,
+    "chat_style": CHAT_STYLE,
 }
+
+#: Which style prompt a turn gets, by where it came from.
+SOURCE_PROMPTS: dict[str, str] = {"voice": "voice_style", "chat": "chat_style"}
 
 
 #: Which file in the prompts directory overrides which prompt.
@@ -65,6 +81,8 @@ FILE_NAMES: dict[str, str] = {
     "tool_force": "TOOL_FORCE.md",
     "summary": "SUMMARY.md",
     "fallback_system": "FALLBACK_SYSTEM.md",
+    "voice_style": "VOICE.md",
+    "chat_style": "CHAT.md",
 }
 
 

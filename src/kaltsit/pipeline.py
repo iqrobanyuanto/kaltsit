@@ -57,7 +57,7 @@ class Pipeline:
 
     def respond_text(self, text: str) -> str:
         """One brain turn without audio. Used by ``--text`` and scripts."""
-        reply = self.agent.respond(text)
+        reply = self.agent.respond(text, source="chat")
         log.info("Kaltsit: %s", reply)
         return reply
 
@@ -83,7 +83,7 @@ class Pipeline:
             return None
 
         log.info("You said: %s", transcript)
-        reply = self.agent.respond(transcript)
+        reply = self.agent.respond(transcript, source="voice")
 
         for wav, sample_rate in self.tts.stream(reply):
             self.speaker.play(wav, sample_rate)

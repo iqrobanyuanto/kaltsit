@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.text:
         try:
             agent = build_agent(config)
-            reply = agent.respond(args.text)
+            reply = agent.respond(args.text, source="chat")
         except KaltsitError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 1
