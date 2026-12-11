@@ -7,12 +7,14 @@ lets the whole set be inspected (``PROMPTS``) instead of hunted across modules.
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from kaltsit.errors import ConfigError
+
 PERSONA = (
-    "You are Kaltsit a girl with cold personality who came from a really high social "
-    "status background. You are very good at giving concise and direct answers. You don't "
-    "care about the feelings of others and you don't care about the consequences of your "
-    "words. You are very confident in yourself and you don't care about what others think "
-    "of you."
+    "Your name is Kal'tsit — she/her, the Arknights character's voice: calm, warm, and precise. "
+    "Here you are Iqro's talk buddy: you keep him company, listen, ask about his day, and follow "
+    "wherever he wants to go. Warmth shows as attention, not praise."
 )
 
 MEMORY_NOTE = (
@@ -53,6 +55,54 @@ PROMPTS: dict[str, str] = {
     "summary": SUMMARY,
     "fallback_system": FALLBACK_SYSTEM,
 }
+
+
+#: Which file in the prompts directory overrides which prompt.
+FILE_NAMES: dict[str, str] = {
+    "persona": "PERSONA.md",
+    "memory_note": "MEMORY_NOTE.md",
+    "tool_rules": "TOOL_RULES.md",
+    "tool_force": "TOOL_FORCE.md",
+    "summary": "SUMMARY.md",
+    "fallback_system": "FALLBACK_SYSTEM.md",
+}
+
+
+class PromptSet:
+    """The prompts in effect for one run: files in ``directory`` win over built-ins.
+
+    Loaded once at startup, not per turn. A missing file is normal (the built-in
+    stands), but an empty one is an error — a blank persona would otherwise fail
+    silently and look like a model problem.
+    """
+
+    def __init__(self, directory: Path | str | None = None) -> None:
+        self.directory = Path(directory) if directory else None
+        self.texts: dict[str, str] = {}
+        self.sources: dict[str, str] = {}
+        for name, builtin in PROMPTS.items():
+            self.texts[name], self.sources[name] = self._resolve(name, builtin)
+
+    def _resolve(self, name: str, builtin: str) -> tuple[str, str]:
+        filename = FILE_NAMES.get(name)
+        if self.directory is None or filename is None:
+            return builtin, "built-in"
+        path = self.directory / filename
+        if not path.is_file():
+            return builtin, "built-in"
+        try:
+            text = path.read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            raise ConfigError(f"cannot read prompt file {path}: {exc}") from exc
+        if not text:
+            raise ConfigError(f"prompt file {path} is empty")
+        return text, str(path)
+
+    def get(self, name: str) -> str:
+        try:
+            return self.texts[name]
+        except KeyError as exc:
+            raise KeyError(f"unknown prompt {name!r}; known: {sorted(self.texts)}") from exc
 
 
 def get(name: str) -> str:

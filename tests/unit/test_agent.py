@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from kaltsit.brain import prompts
 from kaltsit.brain.agent import KaltsitAgent
 from kaltsit.brain.memory import ConversationMemory
 from kaltsit.errors import ProviderError
@@ -64,7 +65,8 @@ class TestAgent(unittest.TestCase):
         agent.respond("hello")
         messages = brain.calls[0]
         self.assertEqual(messages[0]["role"], "system")
-        self.assertIn("Kaltsit", messages[0]["content"])
+        # The persona text is editable, so assert it *is* the persona, not its wording.
+        self.assertTrue(messages[0]["content"].startswith(prompts.PERSONA))
         self.assertEqual(messages[-1], {"role": "user", "content": "hello"})
 
     def test_history_is_sent_as_turns(self):

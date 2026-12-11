@@ -32,6 +32,41 @@ class TestPromptRegistry(unittest.TestCase):
         self.assertEqual(compact.PROMPT, prompts.SUMMARY)
         self.assertEqual(providers._FALLBACK_SYSTEM, prompts.FALLBACK_SYSTEM)
 
+    def test_prompt_set_falls_back_to_builtins_without_a_directory(self):
+        loaded = prompts.PromptSet(None)
+        self.assertEqual(loaded.get("persona"), prompts.PERSONA)
+        self.assertEqual(set(loaded.sources.values()), {"built-in"})
+
+    def test_prompt_set_prefers_files_over_builtins(self):
+        import tempfile
+        from pathlib import Path
+
+        directory = Path(tempfile.mkdtemp())
+        (directory / "PERSONA.md").write_text("You are someone else entirely.\n")
+        loaded = prompts.PromptSet(directory)
+
+        self.assertEqual(loaded.get("persona"), "You are someone else entirely.")
+        self.assertEqual(loaded.sources["persona"], str(directory / "PERSONA.md"))
+        self.assertEqual(loaded.sources["tool_rules"], "built-in")
+
+    def test_empty_prompt_file_is_an_error(self):
+        import tempfile
+        from pathlib import Path
+
+        from kaltsit.errors import ConfigError
+
+        directory = Path(tempfile.mkdtemp())
+        (directory / "PERSONA.md").write_text("   \n")
+        with self.assertRaises(ConfigError):
+            prompts.PromptSet(directory)
+
+    def test_missing_file_is_not_an_error(self):
+        import tempfile
+        from pathlib import Path
+
+        loaded = prompts.PromptSet(Path(tempfile.mkdtemp()))
+        self.assertEqual(loaded.get("persona"), prompts.PERSONA)
+
     def test_system_prompt_is_built_from_the_persona_prompt(self):
         built = persona.build_system_prompt()
         self.assertTrue(built.startswith(prompts.PERSONA))

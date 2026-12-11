@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 from kaltsit.api.types import Completion, ToolCall
+from kaltsit.brain import prompts
 from kaltsit.brain.agent import KaltsitAgent
 from kaltsit.brain.knowledge import FactStore
 from kaltsit.brain.store import TurnStore
@@ -207,7 +208,7 @@ class TestToolLoop(Stores):
         brain = ToolBrain([Completion(text="ok")])
         system = self.agent(brain)._system_for("hi")
         self.assertIn("Memory tools are available", system)
-        self.assertIn("You are Kaltsit", system)
+        self.assertTrue(system.startswith(prompts.PERSONA))
 
 
 if __name__ == "__main__":

@@ -96,6 +96,7 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("brain", "model", "BRAIN_MODEL", "", "str"),
     Setting("brain", "base_url", "BRAIN_BASE_URL", "", "str"),
     Setting("brain", "max_tokens", "BRAIN_MAX_TOKENS", 1024, "int"),
+    Setting("brain", "config_dir", "KALTSIT_CONFIG_DIR", PROJECT_ROOT / "config", "path"),
     Setting("brain", "tools", "BRAIN_TOOLS", "auto", "str"),
     Setting("brain", "tool_calls", "BRAIN_TOOL_CALLS", 3, "int"),
     Setting("brain", "timeout", "BRAIN_TIMEOUT", 60.0, "float"),
@@ -170,6 +171,7 @@ class BrainConfig:
     model: str = ""
     base_url: str = ""
     max_tokens: int = 1024
+    config_dir: Path = PROJECT_ROOT / "config"
     tools: str = "auto"
     tool_calls: int = 3
     timeout: float = 60.0

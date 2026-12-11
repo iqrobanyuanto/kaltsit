@@ -26,6 +26,7 @@ def summarize(
     turns: Sequence[tuple[str, str]],
     *,
     previous: str | None = None,
+    prompt: str = PROMPT,
 ) -> str | None:
     """One call: merge ``previous`` and ``turns`` into a paragraph.
 
@@ -35,7 +36,7 @@ def summarize(
     transcript = "\n".join(f"User: {user}\nAssistant: {reply}" for user, reply in turns)
     body = f"Previous summary:\n{previous}\n\nNew turns:\n{transcript}" if previous else transcript
     messages: list[Message] = [
-        {"role": "system", "content": PROMPT},
+        {"role": "system", "content": prompt},
         {"role": "user", "content": body},
     ]
     try:
@@ -50,7 +51,13 @@ def summarize(
     return text
 
 
-def compact(brain: Brain, store: TurnStore, *, keep_turns: int = 8) -> dict[str, object]:
+def compact(
+    brain: Brain,
+    store: TurnStore,
+    *,
+    keep_turns: int = 8,
+    prompt: str = PROMPT,
+) -> dict[str, object]:
     """Summarize all but the last ``keep_turns`` pairs, archive them, trim the file."""
     turns = store.load()
     if len(turns) <= keep_turns:
@@ -58,7 +65,7 @@ def compact(brain: Brain, store: TurnStore, *, keep_turns: int = 8) -> dict[str,
 
     old, keep = turns[:-keep_turns], turns[-keep_turns:]
     previous = store.summary()
-    summary = summarize(brain, old, previous=previous)
+    summary = summarize(brain, old, previous=previous, prompt=prompt)
     if summary is None:
         return {"turns": 0, "summary": None}
 

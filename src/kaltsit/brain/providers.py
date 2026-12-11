@@ -12,6 +12,7 @@ per-vendor key.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -24,12 +25,14 @@ from kaltsit.brain.agent import KaltsitAgent
 from kaltsit.brain.base import Brain, Message, split_system
 from kaltsit.brain.knowledge import FactStore
 from kaltsit.brain.memory import ConversationMemory
-from kaltsit.brain.prompts import FALLBACK_SYSTEM
+from kaltsit.brain.prompts import FALLBACK_SYSTEM, PromptSet
 from kaltsit.brain.store import TurnStore
 from kaltsit.brain.toolbox import Toolbox
 from kaltsit.brain.topics import TopicStore
 from kaltsit.config import BRAIN_ENGINES, BrainConfig, Config
 from kaltsit.errors import ConfigError
+
+log = logging.getLogger(__name__)
 
 _FALLBACK_SYSTEM = FALLBACK_SYSTEM
 
@@ -153,6 +156,16 @@ def build_brain(config: Config, engine: str | None = None) -> Brain:
 
 
 def build_agent(config: Config, engine: str | None = None) -> KaltsitAgent:
+    prompts = PromptSet(config.brain.config_dir)
+    from_disk = sorted(name for name, src in prompts.sources.items() if src != "built-in")
+    log.info(
+        "prompts: %d from %s, %d built-in %s",
+        len(from_disk),
+        config.brain.config_dir,
+        len(prompts.texts) - len(from_disk),
+        from_disk or "",
+    )
+
     memory = ConversationMemory(
         max_turns=config.memory.keep_turns,
     )
@@ -172,4 +185,5 @@ def build_agent(config: Config, engine: str | None = None) -> KaltsitAgent:
         toolbox=Toolbox(topics, facts),
         tool_mode=config.brain.tools,
         max_tool_calls=config.brain.tool_calls,
+        prompts=prompts,
     )

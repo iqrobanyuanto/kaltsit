@@ -12,8 +12,9 @@ from kaltsit.brain.compact import compact
 from kaltsit.brain.knowledge import FactStore
 from kaltsit.brain.memory import ConversationMemory
 from kaltsit.brain.persona import build_system_prompt
+from kaltsit.brain.prompts import PromptSet
 from kaltsit.brain.store import TurnSink
-from kaltsit.brain.toolbox import ALWAYS_HINT, INSTRUCTIONS, Toolbox
+from kaltsit.brain.toolbox import Toolbox
 from kaltsit.brain.topics import TopicStore
 from kaltsit.errors import ProviderError
 
@@ -33,12 +34,17 @@ class KaltsitAgent:
         toolbox: Toolbox | None = None,
         tool_mode: str = "off",
         max_tool_calls: int = 3,
+        prompts: PromptSet | None = None,
     ) -> None:
         self.brain = brain
         # `or` would be wrong here: ConversationMemory defines __len__, so an
         # empty (but configured) memory is falsy.
         self.memory = memory if memory is not None else ConversationMemory()
-        self.system_prompt = system_prompt or build_system_prompt()
+        self.prompts = prompts if prompts is not None else PromptSet()
+        self.system_prompt = system_prompt or build_system_prompt(
+            persona=self.prompts.get("persona"),
+            memory_instruction=self.prompts.get("memory_note"),
+        )
         self.store = store
         self.topics = topics
         self.facts = facts
@@ -133,8 +139,8 @@ class KaltsitAgent:
             parts.append(f"Earlier topic — {topic_hits[0]['title']}: {topic_hits[0]['summary']}")
 
         if self.toolbox is not None and self.tool_mode != "off":
-            hint = f"\n{ALWAYS_HINT}" if self.tool_mode == "always" else ""
-            parts.append(INSTRUCTIONS + hint)
+            hint = f"\n{self.prompts.get('tool_force')}" if self.tool_mode == "always" else ""
+            parts.append(self.prompts.get("tool_rules") + hint)
 
         # The query is the raw user turn, so this line answers "why did it miss?".
         log.info(
@@ -173,6 +179,7 @@ class KaltsitAgent:
                 self.brain,
                 self.store,  # type: ignore[arg-type]
                 keep_turns=max(2, self.memory.max_turns),
+                prompt=self.prompts.get("summary"),
             )
         except ProviderError as exc:
             log.warning("compaction skipped: %s", exc)
