@@ -284,8 +284,8 @@ class TestRegistry(unittest.TestCase):
     def test_secrets_are_env_only_keys(self):
         for setting in SETTINGS:
             if setting.secret:
-                self.assertIn(setting.section, {"brain", "stt", "tts"})
-                self.assertTrue(setting.env.endswith("_API_KEY"))
+                self.assertIn(setting.section, {"brain", "stt", "tts", "discord"})
+                self.assertTrue(setting.env.endswith(("_API_KEY", "_TOKEN")))
 
     def test_data_sections_match_brain_engines(self):
         self.assertEqual(tuple(BRAIN_ENGINES), ("gemma", "claude", "openrouter", "opencode"))

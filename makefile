@@ -1,7 +1,7 @@
 # Prefer the uv-managed venv (Python 3.12) when it exists; fall back to python3.
 PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 
-.PHONY: run run-stag text once build test lint typecheck config print-config memory clean
+.PHONY: run run-stag text once discord build test lint typecheck config print-config memory clean
 
 run: run-stag
 
@@ -15,6 +15,10 @@ text:
 # Single voice turn, then exit.
 once:
 	PYTHONPATH=src $(PYTHON) -m kaltsit --once -v
+
+# Discord bot: DMs plus DISCORD_CHANNEL_ID if set.
+discord:
+	PYTHONPATH=src $(PYTHON) -m kaltsit --discord
 
 # Regenerate .env.example from src/kaltsit/config.py::SETTINGS.
 config:

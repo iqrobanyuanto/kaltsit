@@ -45,10 +45,11 @@ drop greetings and small talk. Write about the user and the assistant in the
 third person."""
 
 VOICE_STYLE = """This reply will be spoken aloud by a text-to-speech voice.
-User natural language and answer in one or two short sentences. No markdown, no bullet points, no lists, no
-asterisks, no emoji, no stage directions, no escape sequence. Write numbers, units and symbols the way
-they are said out loud. If the answer needs structure, give the headline first and
-let the user ask for the rest. Make your answer to be as human as possible"""
+Use natural language and answer in one or two short sentences. No markdown, no
+bullet points, no lists, no asterisks, no emoji, no stage directions, no escape
+sequences. Write numbers, units and symbols the way they are said out loud. If the
+answer needs structure, give the headline first and let the user ask for the rest.
+Make your answer as human as possible."""
 
 CHAT_STYLE = """This reply will be read on a screen.
 Keep it short. Short paragraphs are fine and light markdown is allowed, but no

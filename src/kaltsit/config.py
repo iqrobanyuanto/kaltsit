@@ -100,15 +100,19 @@ SETTINGS: tuple[Setting, ...] = (
     Setting("brain", "tools", "BRAIN_TOOLS", "auto", "str"),
     Setting("brain", "tool_calls", "BRAIN_TOOL_CALLS", 3, "int"),
     Setting("brain", "timeout", "BRAIN_TIMEOUT", 60.0, "float"),
+    # -- discord -----------------------------------------------------------
+    Setting("discord", "channel_id", "DISCORD_CHANNEL_ID", 0, "int"),
+    Setting("discord", "allowed_users", "DISCORD_ALLOWED_USERS", "", "str"),
     # -- secrets (env only) ------------------------------------------------
     Setting("brain", "api_key", "BRAIN_API_KEY", "", "str", secret=True),
+    Setting("discord", "token", "DISCORD_TOKEN", "", "str", secret=True),
     # -- general -----------------------------------------------------------
     Setting("general", "log_level", "LOG_LEVEL", "INFO", "str"),
     Setting("general", "data_dir", "DATA_DIR", PROJECT_ROOT / "data", "path"),
 )
 
 #: Sections that map to a dataclass. ``general`` maps to Config fields.
-DATA_SECTIONS = ("audio", "stt", "tts", "memory", "brain")
+DATA_SECTIONS = ("audio", "stt", "tts", "memory", "brain", "discord")
 SECTIONS = (*DATA_SECTIONS, "general")
 
 
@@ -166,6 +170,25 @@ class MemoryConfig:
 
 
 @dataclass(frozen=True)
+class DiscordConfig:
+    """Where the bot listens and who it answers."""
+
+    token: str = ""
+    channel_id: int = 0
+    allowed_users: str = ""
+
+    def allowed_ids(self) -> set[int]:
+        """Comma-separated ids, empty meaning "anyone in the right place"."""
+        parts = self.allowed_users.replace(",", " ").split()
+        return {int(part) for part in parts if part.isdigit()}
+
+    def require_token(self) -> str:
+        if not self.token:
+            raise ConfigError("DISCORD_TOKEN is required to run the Discord bot")
+        return self.token
+
+
+@dataclass(frozen=True)
 class BrainConfig:
     engine: str
     model: str = ""
@@ -191,6 +214,7 @@ class Config:
     tts: TtsConfig
     memory: MemoryConfig
     brain: BrainConfig
+    discord: DiscordConfig
     log_level: str
     data_dir: Path
 
@@ -231,6 +255,7 @@ class Config:
             tts=TtsConfig(**_section(resolved, "tts")),
             memory=MemoryConfig(**_section(resolved, "memory")),
             brain=BrainConfig(**_section(resolved, "brain")),
+            discord=DiscordConfig(**_section(resolved, "discord")),
             log_level=str(resolved[("general", "log_level")]),
             data_dir=resolved[("general", "data_dir")],
         )

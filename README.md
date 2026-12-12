@@ -64,6 +64,26 @@ python -m kaltsit --help
 `kaltsit --text "..."` constructs only the LLM client, so it's the fastest way to
 check a provider without loading any speech model.
 
+## Discord
+
+Text chat only for now — the voice channel is a separate job.
+
+1. Create an application at https://discord.com/developers/applications, add a bot,
+   and copy its token into `.env` as `DISCORD_TOKEN`.
+2. Enable **Message Content Intent** under Bot → Privileged Gateway Intents; the bot
+   reads nothing without it.
+3. Invite it with the `bot` scope (and `applications.commands` if you add any).
+4. Optional: `DISCORD_CHANNEL_ID` limits it to one guild channel; without it the bot
+   only answers DMs. `DISCORD_ALLOWED_USERS` is a comma-separated id allowlist.
+
+```bash
+uv sync --extra discord   # installs discord.py
+make discord              # or: kaltsit --discord
+```
+
+It shares the same memory, persona and `source="chat"` style as `--text`, so a
+Discord conversation continues the one Kal'tsit already has.
+
 ## Configuration
 
 All settings come from the environment and `.env`; every key is listed and
@@ -108,6 +128,9 @@ The most-touched keys:
 | `stt.api_key` / `tts.api_key` | env only | `STT_API_KEY`, `TTS_API_KEY`; engine-agnostic, never in `config.toml` |
 | `audio.silence_threshold` | `0.009` | env `SILENCE_THRESHOLD`, RMS gate |
 | `audio.input_device` / `audio.output_device` | empty | env `AUDIO_INPUT_DEVICE`, `AUDIO_OUTPUT_DEVICE`; ALSA `hw:` name or index, empty = system default |
+| `discord.channel_id` | `0` | env `DISCORD_CHANNEL_ID`; guild channel to answer in, `0` = DMs only |
+| `discord.allowed_users` | `""` | env `DISCORD_ALLOWED_USERS`; comma-separated ids, empty = anyone in the right place |
+| `discord.token` | `""` | env `DISCORD_TOKEN` (secret); required by `--discord` |
 | `memory.keep_turns` | `8` | env `MEMORY_KEEP_TURNS`; recent turns kept verbatim in the prompt and in the active file |
 | `memory.summary_at_chars` | `24000` | env `MEMORY_SUMMARY_AT_CHARS`; active file size that triggers folding the older turns into the summary |
 

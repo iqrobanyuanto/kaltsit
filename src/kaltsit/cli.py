@@ -32,6 +32,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--once", action="store_true", help="exit after one voice turn")
     parser.add_argument(
+        "--discord",
+        action="store_true",
+        help="run the Discord bot (DMs, or DISCORD_CHANNEL_ID) instead of the mic loop",
+    )
+    parser.add_argument(
         "--strict", action="store_true", help="re-raise turn errors instead of continuing"
     )
     parser.add_argument(
@@ -115,6 +120,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {exc}", file=sys.stderr)
             return 1
         print(reply)
+        return 0
+
+    if args.discord:
+        from kaltsit.discord_bot import run
+
+        try:
+            run(config)
+        except KaltsitError as exc:
+            print(f"discord failed: {exc}", file=sys.stderr)
+            return 1
         return 0
 
     # Heavy imports happen only on the voice path, so --text stays fast.
