@@ -103,6 +103,7 @@ SETTINGS: tuple[Setting, ...] = (
     # -- discord -----------------------------------------------------------
     Setting("discord", "channel_id", "DISCORD_CHANNEL_ID", 0, "int"),
     Setting("discord", "allowed_users", "DISCORD_ALLOWED_USERS", "", "str"),
+    Setting("discord", "voice_channel_id", "DISCORD_VOICE_CHANNEL_ID", 0, "int"),
     # -- secrets (env only) ------------------------------------------------
     Setting("brain", "api_key", "BRAIN_API_KEY", "", "str", secret=True),
     Setting("discord", "token", "DISCORD_TOKEN", "", "str", secret=True),
@@ -176,6 +177,7 @@ class DiscordConfig:
     token: str = ""
     channel_id: int = 0
     allowed_users: str = ""
+    voice_channel_id: int = 0
 
     def allowed_ids(self) -> set[int]:
         """Comma-separated ids, empty meaning "anyone in the right place"."""

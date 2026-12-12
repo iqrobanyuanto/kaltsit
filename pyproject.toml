@@ -34,7 +34,8 @@ elevenlabs = [
 
 # Discord bot (text chat today; voice needs the same extra plus ffmpeg on PATH).
 discord = [
-    "discord.py>=2.4",
+    "discord.py[voice]>=2.4",
+    "davey>=0.2",  # DAVE encryption; Discord refuses voice connections without it
 ]
 
 # Everything the app can use, short of dev tooling.

@@ -1,7 +1,12 @@
 # Prefer the uv-managed venv (Python 3.12) when it exists; fall back to python3.
 PYTHON ?= $(shell if [ -x .venv/bin/python ]; then echo .venv/bin/python; else echo python3; fi)
 
-.PHONY: run run-stag text once discord build test lint typecheck config print-config memory clean
+.PHONY: sync run run-stag text once discord build test lint typecheck config print-config memory clean
+
+# Install with every optional extra. `uv sync` prunes extras you leave out, so
+# syncing for one extra silently removes the others (and broke a run once).
+sync:
+	uv sync --extra discord --extra elevenlabs --extra dev
 
 run: run-stag
 

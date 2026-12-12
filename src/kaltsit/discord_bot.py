@@ -24,6 +24,12 @@ def build_client(config: Config):
         raise ConfigError("discord.py is not installed; run `uv sync --extra discord`") from exc
 
     bridge = ChatBridge(build_agent(config), config.discord)
+    voice = None
+    if config.discord.voice_channel_id:
+        from kaltsit.discord_voice import DiscordVoice
+        from kaltsit.tts import build_tts
+
+        voice = DiscordVoice(build_tts(config), config.discord.voice_channel_id)
     intents = discord.Intents.default()
     intents.message_content = True
     client = discord.Client(intents=intents)
@@ -31,6 +37,11 @@ def build_client(config: Config):
     @client.event
     async def on_ready() -> None:
         log.info("Discord: logged in as %s", client.user)
+        if voice is not None:
+            try:
+                await voice.join(client)
+            except KaltsitError as exc:
+                log.warning("Discord voice: could not join: %s", exc)
 
     @client.event
     async def on_message(message) -> None:
@@ -51,6 +62,8 @@ def build_client(config: Config):
             return
         for chunk in chunks:
             await message.channel.send(chunk)
+        if voice is not None:
+            await voice.speak("\n\n".join(chunks))
 
     return client
 

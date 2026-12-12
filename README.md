@@ -84,6 +84,19 @@ make discord              # or: kaltsit --discord
 It shares the same memory, persona and `source="chat"` style as `--text`, so a
 Discord conversation continues the one Kal'tsit already has.
 
+### Voice channel (speaking only)
+
+Set `DISCORD_VOICE_CHANNEL_ID` and the bot joins that channel on startup and
+speaks every reply it sends. Input is still text — you type, she talks.
+
+Hearing the user in-channel is **not implemented**: discord.py 2.x has no voice
+receive (`VoiceClient.listen` and `discord.sinks` do not exist in 2.7.1, verified),
+and Discord now requires DAVE encryption for voice. Doing that needs either
+py-cord's sink API or `discord-ext-voice-recv`, which is a separate decision.
+
+Voice needs `libopus` (Debian/Ubuntu: `apt install libopus0`) — it is loaded from
+`libopus.so.0` automatically.
+
 ## Configuration
 
 All settings come from the environment and `.env`; every key is listed and
